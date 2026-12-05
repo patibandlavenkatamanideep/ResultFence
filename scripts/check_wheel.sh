@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# Build the wheel, install it into a fresh virtual environment outside the
+# repository, and run the offline demo and a replay from there. Nothing may
+# resolve against ./src. Usage: scripts/check_wheel.sh [python]
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+PY="${1:-${PYTHON:-python3}}"
+WORK="$(mktemp -d "${TMPDIR:-/tmp}/resultfence-wheel.XXXXXX")"
+trap 'rm -rf "$WORK"' EXIT
+
+echo "== build wheel"
+if command -v uv >/dev/null 2>&1; then
+  uv build --wheel --out-dir "$WORK/dist" "$ROOT" >/dev/null 2>&1
+else
+  "$PY" -m pip wheel --quiet --no-deps --wheel-dir "$WORK/dist" "$ROOT"
+fi
+WHEEL="$(ls "$WORK"/dist/resultfence-*.whl)"
+echo "   $(basename "$WHEEL")"
+
+echo "== fresh venv ($("$PY" --version)) and install"
+"$PY" -m venv "$WORK/venv"
+"$WORK/venv/bin/python" -m pip install --quiet --no-index "$WHEEL"
+
+cd "$WORK"
+"$WORK/venv/bin/python" - <<'EOF'
+import resultfence
+assert "site-packages" in resultfence.__file__, resultfence.__file__
+print(f"   imported resultfence {resultfence.__version__} from {resultfence.__file__}")
+EOF
+
+RF="$WORK/venv/bin/resultfence"
+fail=0
+expect() {
+  local want=$1; shift
+  set +e; "$@" >"$WORK/out.txt" 2>&1; local got=$?; set -e
+  if [ "$got" = "$want" ]; then echo "   ok   exit $got  ${*#$WORK/venv/bin/}"
+  else echo "   FAIL exit $got (want $want)  $*"; cat "$WORK/out.txt"; fail=1; fi
+}
+
+echo "== offline demo from the installed package"
+expect 0 "$RF" demo --scenario healthy
+expect 3 "$RF" demo --scenario page-failure --evidence "$WORK/ev.jsonl" --bundle "$WORK/pf.json"
+expect 3 "$RF" demo --scenario over-budget
+expect 0 "$RF" demo --scenario empty
+expect 0 "$RF" replay-decision "$WORK/pf.json"
+expect 5 "$RF" replay-decision "$WORK/ev.jsonl"
+expect 0 "$WORK/venv/bin/python" -m resultfence demo --scenario healthy
+
+[ "$fail" = 0 ] && echo "== wheel check passed" || { echo "== wheel check FAILED"; exit 1; }
