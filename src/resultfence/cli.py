@@ -1,7 +1,8 @@
-"""Command line: ``resultfence demo`` and ``resultfence replay-decision``.
+"""Command line: ``resultfence demo``, ``resultfence github`` and
+``resultfence replay-decision``.
 
 Exit codes
-  demo:             0 ALLOW, 3 deliberate BLOCK, 1 runtime error, 2 usage error
+  demo, github:     0 ALLOW, 3 deliberate BLOCK, 1 runtime error, 2 usage error
   replay-decision:  0 recomputed decision agrees (a reproduced BLOCK included),
                     4 decision mismatch, 5 invalid/unsupported/insufficient input,
                     1 runtime error, 2 usage error
@@ -11,9 +12,11 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
-from pathlib import Path
 from collections.abc import Sequence
+from pathlib import Path
+from typing import Any
 
 from . import __version__
 
@@ -36,6 +39,31 @@ def _parser() -> argparse.ArgumentParser:
     d.add_argument("--evidence", metavar="PATH", help="append the evidence record to this JSONL file")
     d.add_argument("--bundle", metavar="PATH", help="write a normalized replay bundle to this file")
     d.add_argument("--json", action="store_true", help="print a machine-readable report")
+
+    from .github import ENDPOINTS
+
+    g = sub.add_parser(
+        "github",
+        help="fence a GitHub REST list or search endpoint (live, or a recorded fixture offline)",
+        description="Live: resultfence github tags --repo OWNER/REPO. Offline: resultfence github --fixture NAME.",
+    )
+    g.add_argument("endpoint", nargs="?", choices=sorted(ENDPOINTS), metavar="ENDPOINT",
+                   help=f"one of: {', '.join(sorted(ENDPOINTS))}")
+    g.add_argument("--repo", metavar="OWNER/REPO", help="repository for repository endpoints")
+    g.add_argument("--query", metavar="Q", help="search query for search endpoints")
+    g.add_argument("--param", action="append", default=[], metavar="NAME=VALUE",
+                   help="extra approved query parameter, e.g. state=all (repeatable)")
+    g.add_argument("--per-page", type=int, metavar="N", help="page size, 1-100 (default 30)")
+    g.add_argument("--token-env", metavar="NAME", help="environment variable holding a GitHub token (never pass the token itself)")
+    g.add_argument("--fixture", metavar="NAME|PATH", help="replay a recorded fixture offline instead of calling GitHub")
+    g.add_argument("--record", metavar="PATH", help="record this live run as a fixture file")
+    g.add_argument("--require-total", action="store_true", help="policy: require an exact total count match")
+    g.add_argument("--max-pages", type=int, default=32, metavar="N")
+    g.add_argument("--max-output-bytes", type=int, default=1_048_576, metavar="N")
+    g.add_argument("--evidence", metavar="PATH", help="append the evidence record to this JSONL file")
+    g.add_argument("--bundle", metavar="PATH", help="write a normalized replay bundle to this file")
+    g.add_argument("--payload", metavar="PATH", help="on ALLOW, write exactly the checked payload bytes here")
+    g.add_argument("--json", action="store_true", help="print a machine-readable report")
 
     r = sub.add_parser("replay-decision", help="recompute a decision from a replay bundle")
     r.add_argument("path", metavar="PATH")
@@ -65,6 +93,114 @@ def _demo(args: argparse.Namespace) -> int:
         if args.bundle:
             print(f"Replay bundle written to {args.bundle}")
     return EXIT_ALLOW if report.outcome.decision is Decision.ALLOW else EXIT_BLOCK
+
+
+def _github(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
+    from datetime import datetime, timezone
+
+    from .config import ConfigurationError, Limits, Policy
+    from .evidence import InMemoryEvidenceSink, JsonlEvidenceSink
+    from .fence import Allowed, ResultFence
+    from .github import fixture_document, fixture_target, github_target, load_fixture
+    from .http_source import RecordingTransport
+    from .model import Decision
+    from .report import TeeSink, outcome_lines, plural
+
+    if args.fixture:
+        live_only = [args.endpoint, args.repo, args.query, args.param, args.per_page, args.record, args.token_env]
+        if any(live_only):
+            parser.error("--fixture replays a recorded configuration; do not combine it with an endpoint, "
+                         "--repo, --query, --param, --per-page, --record or --token-env")
+    elif not args.endpoint:
+        parser.error("give an ENDPOINT, or --fixture NAME to replay a recorded run offline")
+    if args.token_env and not os.environ.get(args.token_env, "").strip():
+        parser.error(f"environment variable {args.token_env} is not set")
+    params: dict[str, Any] = {}
+    for item in args.param:
+        name, sep, value = item.partition("=")
+        if not sep or not name:
+            parser.error(f"--param expects NAME=VALUE, got {item!r}")
+        params[name] = value
+
+    recorder = None
+    try:
+        if args.fixture:
+            doc = load_fixture(args.fixture)
+            target, _ = fixture_target(doc)
+            mode = f"offline fixture recorded {doc.get('recorded_at', 'at an unknown time')}"
+            per_page = doc["config"]["per_page"]
+        else:
+            recorder = RecordingTransport() if args.record else None
+            per_page = args.per_page or 30
+            target = github_target(
+                args.endpoint,
+                repo=args.repo,
+                query=args.query,
+                per_page=per_page,
+                params=params,
+                token_env=args.token_env,
+                transport=recorder,
+            )
+            mode = "live, " + (f"token from ${args.token_env}" if args.token_env else "unauthenticated")
+        limits = Limits(max_pages=args.max_pages, max_output_bytes=args.max_output_bytes)
+        policy = Policy(require_total=args.require_total)
+    except (ConfigurationError, OSError, ValueError) as exc:
+        parser.error(str(exc))
+
+    if args.evidence:
+        sink: Any = JsonlEvidenceSink(args.evidence)
+        where = f"appended to {args.evidence}"
+    else:
+        sink = InMemoryEvidenceSink()
+        where = "in memory; pass --evidence PATH to persist"
+    tee = TeeSink(sink)
+    fence = ResultFence(target.source, target.contract, sink=tee, policy=policy, limits=limits,
+                        capture_replay=bool(args.bundle))
+    outcome = fence.fetch(target.scope)
+
+    if recorder is not None:
+        recorded_at = datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
+        fixture = fixture_document(target, repo=args.repo, query=args.query, per_page=per_page,
+                                   exchanges=recorder.exchanges, recorded_at=recorded_at)
+        Path(args.record).write_text(json.dumps(fixture, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    if args.bundle:
+        Path(args.bundle).write_text(json.dumps(outcome.replay_bundle, indent=1) + "\n", encoding="utf-8")
+    if args.payload and isinstance(outcome, Allowed):
+        Path(args.payload).write_bytes(outcome.payload)
+
+    scope_text = " ".join(f"{k}={v}" for k, v in sorted(target.scope.items()))
+    request = f"GET {target.path}" + (f" ({scope_text})" if scope_text else "")
+    if args.json:
+        report: dict[str, Any] = {"endpoint": target.endpoint, "request": request, "mode": mode,
+                                  "evidence": tee.last}
+        if isinstance(outcome, Allowed):
+            report["outcome"] = {"decision": "ALLOW", "collection": outcome.collection.value,
+                                 "consistency": outcome.consistency.value, "delivery": outcome.delivery.value,
+                                 "count": outcome.count, "payload_bytes": len(outcome.payload),
+                                 "evidence_id": outcome.evidence_id}
+        else:
+            report["outcome"] = outcome.to_dict()
+        print(json.dumps(report, indent=2, ensure_ascii=False))
+    else:
+        c = target.contract
+        lines = [
+            f"ResultFence · GitHub REST · {request}",
+            f"Mode: {mode}; per_page={per_page}",
+            f"Contract: {c.name} v{c.version} (Link-header pagination"
+            + ("; total_count is an estimate; 1,000-result cap" if c.result_cap else "; no total reported") + ")",
+            *outcome_lines(outcome, tee.last, where),
+        ]
+        if isinstance(outcome, Allowed):
+            records = outcome.records()
+            keys = ", ".join(str(r.get(c.key_field)) for r in records[:5])
+            more = ", ..." if len(records) > 5 else ""
+            lines.append(f"   records      {len(records):,} released; first {c.key_field}s: {keys}{more}")
+        else:
+            lines.append("   records      withheld: none reached the application")
+        if args.record:
+            lines.append(f"Fixture written to {args.record} ({plural(len(recorder.exchanges) if recorder else 0, 'exchange')})")
+        print("\n".join(lines))
+    return EXIT_ALLOW if outcome.decision is Decision.ALLOW else EXIT_BLOCK
 
 
 def _replay(args: argparse.Namespace) -> int:
@@ -113,10 +249,13 @@ def _replay(args: argparse.Namespace) -> int:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    args = _parser().parse_args(argv)
+    parser = _parser()
+    args = parser.parse_args(argv)
     try:
         if args.command == "demo":
             return _demo(args)
+        if args.command == "github":
+            return _github(args, parser)
         return _replay(args)
     except Exception as exc:  # runtime errors outside the simulated result
         print(f"resultfence: error: {type(exc).__name__}: {exc}", file=sys.stderr)
