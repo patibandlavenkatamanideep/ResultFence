@@ -1,0 +1,35 @@
+[build-system]
+requires = ["hatchling>=1.21"]
+build-backend = "hatchling.build"
+
+[project]
+name = "resultfence"
+version = "0.1.0.dev0"
+description = "Deterministic gate for paginated, read-only tool results: release a result set only with evidence that it is complete under a declared contract."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { file = "LICENSE" }
+authors = [{ name = "Venkata Manideep Patibandla" }]
+dependencies = []
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "License :: OSI Approved :: MIT License",
+    "Development Status :: 2 - Pre-Alpha",
+]
+
+[project.optional-dependencies]
+test = ["pytest>=7"]
+
+[project.scripts]
+resultfence = "resultfence.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/resultfence"]
+
+[tool.hatch.build.targets.sdist]
+include = ["src/resultfence", "tests", "scripts", "README.md", "PROJECT.md", "LICENSE"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src", "tests"]
+addopts = "-q"
