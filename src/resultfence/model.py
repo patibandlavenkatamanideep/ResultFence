@@ -9,7 +9,7 @@ retaining customer identifiers.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import Enum
 from types import MappingProxyType
 from typing import Any
@@ -66,9 +66,10 @@ class PageStatus(_StrEnum):
 
 
 class Reason(_StrEnum):
-    """Stable reason codes. The spec's minimum set plus five that keep distinct
+    """Stable reason codes. The spec's minimum set plus six that keep distinct
     failures distinct (decode vs. JSON, missing vs. malformed metadata,
-    non-advancing offsets, approximate totals)."""
+    non-advancing offsets, approximate totals, continuation that tries to
+    change the approved query scope)."""
 
     PAGE_FETCH_FAILED = "PAGE_FETCH_FAILED"
     PAGE_DECODE_FAILED = "PAGE_DECODE_FAILED"
@@ -78,6 +79,7 @@ class Reason(_StrEnum):
     METADATA_INVALID = "METADATA_INVALID"
     METADATA_CONFLICT = "METADATA_CONFLICT"
     CURSOR_REPEATED = "CURSOR_REPEATED"
+    CONTINUATION_OUT_OF_SCOPE = "CONTINUATION_OUT_OF_SCOPE"
     OFFSET_GAP = "OFFSET_GAP"
     OFFSET_NOT_ADVANCING = "OFFSET_NOT_ADVANCING"
     KEY_INVALID = "KEY_INVALID"
@@ -97,6 +99,28 @@ class Reason(_StrEnum):
 
 class FactsFormatError(ValueError):
     """Serialized facts do not match the expected shape."""
+
+
+@dataclass(frozen=True)
+class PageResponse:
+    """A fetched page plus the transport metadata some contracts read.
+
+    Fetch callables may return this instead of a bare body. ``headers`` are
+    matched case-insensitively. ``url`` is the URL that was requested; link
+    contracts compare continuation links against it. Neither is ever recorded
+    in evidence.
+    """
+
+    body: Any
+    headers: Mapping[str, str] = field(default_factory=dict)
+    url: str | None = None
+
+    def __post_init__(self) -> None:
+        lowered = {str(k).lower(): str(v) for k, v in dict(self.headers).items()}
+        object.__setattr__(self, "headers", MappingProxyType(lowered))
+
+    def __repr__(self) -> str:  # bodies and URLs can be sensitive
+        return f"PageResponse(<{len(self.headers)} headers>)"
 
 
 @dataclass(frozen=True)
@@ -165,6 +189,9 @@ META_FIELDS = (
     "snapshot",
     "incomplete",
     "returned_offset",
+    "next_page",  # link contracts: page number carried by the next link
+    "last_page",  # link contracts: page number carried by the last link
+    "next_in_scope",  # link contracts: next link keeps origin and query scope
 )
 
 
@@ -189,6 +216,9 @@ class PageFacts:
     snapshot: Obs = ABSENT
     incomplete: Obs = ABSENT
     returned_offset: Obs = ABSENT
+    next_page: Obs = ABSENT
+    last_page: Obs = ABSENT
+    next_in_scope: Obs = ABSENT
 
     @property
     def item_count(self) -> int:
