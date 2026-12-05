@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Build the wheel, install it into a fresh virtual environment outside the
-# repository, and run the offline demo and a replay from there. Nothing may
-# resolve against ./src. Usage: scripts/check_wheel.sh [python]
+# repository, and run the offline demo, the recorded GitHub fixtures and a
+# replay from there. Nothing may resolve against ./src or reach the network. Usage: scripts/check_wheel.sh [python]
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -25,8 +25,12 @@ echo "== fresh venv ($("$PY" --version)) and install"
 cd "$WORK"
 "$WORK/venv/bin/python" - <<'EOF'
 import resultfence
+from resultfence.github import packaged_fixtures
 assert "site-packages" in resultfence.__file__, resultfence.__file__
 print(f"   imported resultfence {resultfence.__version__} from {resultfence.__file__}")
+fixtures = packaged_fixtures()
+assert fixtures == ["markupsafe-tags", "microsoft-search-cap", "pallets-jinja-search"], fixtures
+print(f"   packaged fixtures: {', '.join(fixtures)}")
 EOF
 
 RF="$WORK/venv/bin/resultfence"
@@ -46,5 +50,12 @@ expect 0 "$RF" demo --scenario empty
 expect 0 "$RF" replay-decision "$WORK/pf.json"
 expect 5 "$RF" replay-decision "$WORK/ev.jsonl"
 expect 0 "$WORK/venv/bin/python" -m resultfence demo --scenario healthy
+
+echo "== recorded GitHub REST fixtures, offline"
+expect 0 "$RF" github --fixture markupsafe-tags
+expect 0 "$RF" github --fixture pallets-jinja-search --bundle "$WORK/gh.json"
+expect 3 "$RF" github --fixture microsoft-search-cap
+expect 0 "$RF" replay-decision "$WORK/gh.json"
+expect 2 "$RF" github --fixture markupsafe-tags --per-page 5
 
 [ "$fail" = 0 ] && echo "== wheel check passed" || { echo "== wheel check FAILED"; exit 1; }
