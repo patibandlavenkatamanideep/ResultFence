@@ -10,13 +10,15 @@ result into ``PageFacts``.
 from __future__ import annotations
 
 import json
+from collections.abc import Mapping
 from dataclasses import dataclass, fields
 from types import MappingProxyType
 from typing import Any, ClassVar, Union
-from collections.abc import Mapping
+from urllib.parse import parse_qsl, urljoin, urlsplit
 
 from .config import ConfigurationError
-from .model import ABSENT, INVALID, NULL, Obs, OK, PageFacts, PageStatus
+from .links import LinkHeaderError, parse_link_header
+from .model import ABSENT, INVALID, NULL, OK, Obs, PageFacts, PageResponse, PageStatus
 
 KEY_TYPES = ("str", "int")
 CURSOR_SOURCES = ("field", "last_key")
@@ -185,13 +187,97 @@ class OffsetContract:
         return {"style": self.style, **{f.name: getattr(self, f.name) for f in fields(self)}}
 
 
-Contract = Union[CursorContract, OffsetContract]
+@dataclass(frozen=True)
+class LinkContract:
+    """Pagination by ``Link`` response header (RFC 8288), as GitHub's REST
+    API uses.
+
+    Terminal is this profile's documented sentinel: no ``rel="next"`` link,
+    including no ``Link`` header at all. Only the values of ``next_params``
+    are taken from a next link. Every request is rebuilt from the approved
+    endpoint and scope, so a server-supplied URL is never requested. A next
+    link whose origin, or any other query parameter, differs from the request
+    is out of scope and blocks.
+
+    With ``page_param`` set, page numbers must advance by exactly one, and the
+    page where pagination ends must be the ``rel="last"`` page advertised
+    earlier. ``result_cap`` is a documented ceiling on reachable results
+    (1,000 for GitHub search): a reported total above it, or a run that
+    reaches it, is source incompleteness, not exhaustion.
+    """
+
+    style: ClassVar[str] = "link"
+    snapshot_field: ClassVar[None] = None
+    total_exact_field: ClassVar[None] = None
+
+    name: str
+    version: str = "1"
+    items_field: str | None = None  # None: the body is the JSON array of records
+    key_field: str = "id"
+    key_type: str = "str"
+    next_params: tuple[str, ...] = ("page",)
+    page_param: str | None = "page"
+    first_page: int = 1
+    limit_param: str | None = "per_page"
+    page_size: int = 30
+    total_field: str | None = None  # object bodies only
+    total_is_exact: bool = True
+    incomplete_field: str | None = None  # object bodies only
+    result_cap: int | None = None
+
+    def __post_init__(self) -> None:
+        if isinstance(self.next_params, list):
+            object.__setattr__(self, "next_params", tuple(self.next_params))
+        _validate_common(self)
+        if not isinstance(self.next_params, tuple) or not self.next_params:
+            raise ConfigurationError("next_params must be a nonempty tuple of parameter names")
+        for name in self.next_params:
+            _name(name, "next_params entry")
+        _name(self.limit_param, "limit_param", optional=True)
+        _distinct([*self.next_params, self.limit_param], "request parameter names")
+        if self.page_param is not None and self.page_param not in self.next_params:
+            raise ConfigurationError("page_param must be one of next_params")
+        if isinstance(self.first_page, bool) or not isinstance(self.first_page, int) or self.first_page < 0:
+            raise ConfigurationError("first_page must be a nonnegative integer")
+        if not isinstance(self.total_is_exact, bool):
+            raise ConfigurationError("total_is_exact must be a boolean")
+        if self.result_cap is not None and (
+            isinstance(self.result_cap, bool) or not isinstance(self.result_cap, int) or self.result_cap < 1
+        ):
+            raise ConfigurationError("result_cap must be a positive integer")
+        if self.items_field is None and (self.total_field or self.incomplete_field):
+            raise ConfigurationError("array bodies carry no fields; total_field and incomplete_field need items_field")
+        _distinct([self.items_field, self.total_field, self.incomplete_field], "response field names")
+
+    @property
+    def continuation_params(self) -> frozenset[str]:
+        return frozenset(p for p in (*self.next_params, self.limit_param) if p)
+
+    def first_request(self) -> Request:
+        params = {self.limit_param: self.page_size} if self.limit_param else {}
+        page = self.first_page if self.page_param else None
+        return Request(MappingProxyType(params), MappingProxyType({"cursor": None, "page": page}))
+
+    def next_request(self, previous: Request, facts: PageFacts, raw_cursor: Any) -> Request:
+        params = dict(raw_cursor)
+        if self.limit_param:
+            params[self.limit_param] = self.page_size
+        page = facts.next_page.value if self.page_param else None
+        return Request(MappingProxyType(params), MappingProxyType({"cursor": facts.next_cursor.value, "page": page}))
+
+    def to_json(self) -> dict[str, Any]:
+        out = {"style": self.style, **{f.name: getattr(self, f.name) for f in fields(self)}}
+        out["next_params"] = list(self.next_params)
+        return out
+
+
+Contract = Union[CursorContract, OffsetContract, LinkContract]
 
 
 def _validate_common(c: Any) -> None:
     _name(c.name, "name")
     _name(c.version, "version")
-    _name(c.items_field, "items_field")
+    _name(c.items_field, "items_field", optional=c.style == "link")
     _name(c.key_field, "key_field")
     if c.key_type not in KEY_TYPES:
         raise ConfigurationError(f"key_type must be one of {KEY_TYPES}")
@@ -210,9 +296,9 @@ def contract_from_json(data: Any) -> Contract:
         raise ConfigurationError("contract must be an object")
     body = dict(data)
     style = body.pop("style", None)
-    cls = {"cursor": CursorContract, "offset": OffsetContract}.get(style)  # type: ignore[arg-type]
+    cls = {"cursor": CursorContract, "offset": OffsetContract, "link": LinkContract}.get(style)  # type: ignore[arg-type]
     if cls is None:
-        raise ConfigurationError("contract style must be 'cursor' or 'offset'")
+        raise ConfigurationError("contract style must be 'cursor', 'offset' or 'link'")
     known = {f.name for f in fields(cls)}
     if set(body) - known:
         raise ConfigurationError(f"unknown contract fields: {sorted(set(body) - known)}")
@@ -300,9 +386,14 @@ def read_page(
 ) -> tuple[PageFacts, list[Any], Any]:
     """Validate one fetched body. Returns (facts, records, raw continuation).
 
-    Accepts UTF-8 JSON bytes, JSON text, or an already-parsed mapping. Records
-    are returned only for a structurally valid page.
+    Accepts UTF-8 JSON bytes, JSON text, an already-parsed document, or any
+    of these wrapped in a ``PageResponse`` with headers. Records are returned
+    only for a structurally valid page.
     """
+    headers: Mapping[str, str] = {}
+    url: str | None = None
+    if isinstance(body, PageResponse):
+        headers, url, body = body.headers, body.url, body.body
 
     def failed(status: PageStatus, error_class: str) -> tuple[PageFacts, list[Any], Any]:
         facts = PageFacts(page, request.identity, attempts, status, error_class)
@@ -324,9 +415,14 @@ def read_page(
         from_text = True
     else:
         doc = body
-    if not isinstance(doc, Mapping):
-        return failed(PageStatus.BODY_INVALID, "not_object")
-    items = doc.get(contract.items_field)
+    if contract.items_field is None:  # link contract over a bare JSON array
+        if not isinstance(doc, list):
+            return failed(PageStatus.BODY_INVALID, "not_array")
+        items: Any = doc
+    else:
+        if not isinstance(doc, Mapping):
+            return failed(PageStatus.BODY_INVALID, "not_object")
+        items = doc.get(contract.items_field)
     if not isinstance(items, list):
         return failed(PageStatus.BODY_INVALID, "items_container")
     if not all(isinstance(item, Mapping) for item in items):
@@ -365,6 +461,9 @@ def read_page(
     if isinstance(contract, OffsetContract):
         facts = PageFacts(returned_offset=_count_obs(doc, contract.returned_offset_field), **common)
         return facts, list(items), None
+    if isinstance(contract, LinkContract):
+        link_facts, raw_next = _read_links(contract, headers, url, ids)
+        return PageFacts(**link_facts, **common), list(items), raw_next
 
     raw_cursor: Any = None
     if contract.cursor_source == "field":
@@ -388,3 +487,79 @@ def read_page(
 
     facts = PageFacts(has_more=_bool_obs(doc, contract.has_more_field), next_cursor=cursor, **common)
     return facts, list(items), raw_cursor
+
+
+_MAX_CONTINUATION_VALUE = 512
+_MAX_QUERY_FIELDS = 64
+
+
+def _query_pairs(url: str) -> list[tuple[str, str]]:
+    return parse_qsl(urlsplit(url).query, keep_blank_values=True, max_num_fields=_MAX_QUERY_FIELDS)
+
+
+def _origin(url: str) -> tuple[str, str | None, int | None]:
+    parts = urlsplit(url)
+    scheme = parts.scheme.lower()
+    port = parts.port or {"https": 443, "http": 80}.get(scheme)
+    return scheme, parts.hostname, port
+
+
+def _page_number(pairs: list[tuple[str, str]], name: str) -> Obs:
+    values = [v for k, v in pairs if k == name]
+    if not values:
+        return ABSENT
+    if len(values) == 1 and values[0].isascii() and values[0].isdigit() and len(values[0]) <= 9:
+        return Obs(OK, int(values[0]))
+    return INVALID
+
+
+def _in_scope(contract: LinkContract, link: str, url: str | None) -> Obs:
+    """Does the next link keep the request's origin and every non-continuation
+    query parameter? The link's path is not compared: requests are rebuilt
+    from the approved path, and GitHub rewrites it to /repositories/{id}."""
+    if url is None:
+        return INVALID
+    parts = urlsplit(link)
+    if parts.username is not None or parts.password is not None:
+        return Obs(OK, False)
+    if _origin(link) != _origin(url):
+        return Obs(OK, False)
+
+    def rest(target: str) -> list[tuple[str, str]]:
+        return sorted((k, v) for k, v in _query_pairs(target) if k not in contract.next_params)
+
+    return Obs(OK, rest(link) == rest(url))
+
+
+def _read_links(
+    contract: LinkContract, headers: Mapping[str, str], url: str | None, ids: IdentityMaps
+) -> tuple[dict[str, Obs], dict[str, str] | None]:
+    value = headers.get("link")
+    if value is None:
+        return {"has_more": Obs(OK, False)}, None  # documented sentinel: no Link header
+    try:
+        rels = parse_link_header(value)
+        nxt, last = rels.get("next"), rels.get("last")
+        if url is not None:
+            nxt = urljoin(url, nxt) if nxt is not None else None
+            last = urljoin(url, last) if last is not None else None
+        facts: dict[str, Obs] = {"has_more": Obs(OK, nxt is not None)}
+        if contract.page_param is not None and last is not None:
+            facts["last_page"] = _page_number(_query_pairs(last), contract.page_param)
+        if nxt is None:
+            return facts, None
+        pairs = _query_pairs(nxt)
+        facts["next_in_scope"] = _in_scope(contract, nxt, url)
+    except (LinkHeaderError, ValueError):
+        return {"has_more": INVALID}, None
+
+    cont = [(k, v) for k, v in pairs if k in contract.next_params]
+    names = [k for k, _ in cont]
+    if not cont or len(names) != len(set(names)) or any(not v or len(v) > _MAX_CONTINUATION_VALUE for _, v in cont):
+        facts["next_cursor"] = INVALID
+        return facts, None
+    raw = dict(cont)
+    facts["next_cursor"] = Obs(OK, ids.cursor(("l", tuple(sorted(raw.items())))))
+    if contract.page_param is not None:
+        facts["next_page"] = _page_number(cont, contract.page_param)
+    return facts, raw

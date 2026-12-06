@@ -22,7 +22,7 @@ from collections.abc import Callable, Mapping
 
 from .collector import QueryScope, Source, collect
 from .config import ConfigurationError, Limits, Policy
-from .contracts import CursorContract, OffsetContract
+from .contracts import CursorContract, LinkContract, OffsetContract
 from .delivery import (
     HandoffManifest,
     budget_state,
@@ -124,7 +124,7 @@ class ResultFence:
     def __init__(
         self,
         source: Source,
-        contract: CursorContract | OffsetContract,
+        contract: CursorContract | OffsetContract | LinkContract,
         *,
         sink: EvidenceSink,
         policy: Policy | None = None,
@@ -141,7 +141,7 @@ class ResultFence:
             raise ConfigurationError("only a Source declared read_only=True can be protected")
         if not callable(source.fetch):
             raise ConfigurationError("source.fetch must be callable")
-        if not isinstance(contract, (CursorContract, OffsetContract)):
+        if not isinstance(contract, (CursorContract, OffsetContract, LinkContract)):
             raise ConfigurationError("unsupported contract type")
         if sink is None or not callable(getattr(sink, "write", None)):
             raise ConfigurationError("an evidence sink is required")

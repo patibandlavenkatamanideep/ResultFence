@@ -15,6 +15,7 @@ from .config import Limits, Policy
 from .contracts import CursorContract
 from .evidence import EvidenceSink, InMemoryEvidenceSink
 from .fence import Allowed, Blocked, ResultFence
+from .report import TeeSink, outcome_lines
 
 INVOICE_COUNT = 2400
 PAGE_SIZE = 100
@@ -167,18 +168,6 @@ class DemoReport:
     ground_truth: dict[str, int]
 
 
-class _TeeSink:
-    """Keeps the last record for display and forwards to the real sink."""
-
-    def __init__(self, inner: EvidenceSink) -> None:
-        self.inner = inner
-        self.last: dict[str, Any] | None = None
-
-    def write(self, record: Mapping[str, Any]) -> None:
-        self.inner.write(record)
-        self.last = dict(record)
-
-
 def run_scenario(
     name: str,
     *,
@@ -192,7 +181,7 @@ def run_scenario(
     api = SyntheticBillingAPI(invoices, fail_pages=spec.get("fail_pages", ()))
     naive = one_call_client(SyntheticBillingAPI(invoices, fail_pages=spec.get("fail_pages", ())))
 
-    tee = _TeeSink(sink if sink is not None else InMemoryEvidenceSink())
+    tee = TeeSink(sink if sink is not None else InMemoryEvidenceSink())
     fence = ResultFence(
         Source("synthetic-billing", api.fetch, read_only=True, retryable=True),
         BILLING_CONTRACT,
@@ -212,9 +201,6 @@ def _money(cents: int) -> str:
 
 def render_text(r: DemoReport, *, evidence_location: str) -> str:
     o = r.outcome
-    ev = r.evidence or {}
-    counts = ev.get("counts", {})
-    pages = ev.get("pages", {})
     lines = [
         f"ResultFence demo · scenario: {r.scenario} ({r.about})",
         f"Source: synthetic billing API, {r.ground_truth['invoices']:,} unpaid invoices in pages of {PAGE_SIZE}. "
@@ -227,22 +213,11 @@ def render_text(r: DemoReport, *, evidence_location: str) -> str:
         + ("   <- silently partial" if r.naive != {**r.ground_truth, "has_more_ignored": False} else ""),
         "",
         "2) Fenced read-only wrapper",
-        f"   decision     {o.decision}",
-        f"   collection   {o.collection.value:<17} "
-        f"{_n(counts.get('observed'))} observed · {_n(counts.get('distinct'))} distinct · "
-        f"{_n(counts.get('expected'))} expected",
-        f"   consistency  {o.consistency.value}",
-        f"   delivery     {o.delivery.value:<17} {_bytes(ev.get('bytes', {}))}",
-        f"   pages        {pages.get('ok', 0)} read of {pages.get('attempted', 0)} attempted · "
-        f"{_plural(pages.get('attempts', 0), 'fetch attempt')}",
+        *outcome_lines(o, r.evidence, evidence_location),
     ]
     if isinstance(o, Blocked):
-        lines += [f"   reasons      {', '.join(o.reasons)}", f"   explanation  {o.explanation}"]
-        lines += [f"   recovery     - {h}" if i == 0 else f"                - {h}" for i, h in enumerate(o.recovery_hints)]
-        lines.append(f"   evidence     {o.evidence_id or 'NOT RECORDED'} ({evidence_location})")
         lines.append("   answer       withheld: no invoice rows reached the application")
     else:
-        lines.append(f"   evidence     {o.evidence_id} ({evidence_location})")
         assert r.fenced_answer is not None
         lines.append(
             f"   answer       {_money(r.fenced_answer['unpaid_cents'])} unpaid across {r.fenced_answer['invoices']:,} invoices"
@@ -255,20 +230,6 @@ def render_text(r: DemoReport, *, evidence_location: str) -> str:
         verdict = "matches" if r.fenced_answer == r.ground_truth else "DOES NOT match"
         lines.append(f"The fenced answer {verdict} ground truth.")
     return "\n".join(lines)
-
-
-def _plural(n: int, noun: str) -> str:
-    return f"{n:,} {noun}" + ("" if n == 1 else "s")
-
-
-def _n(value: Any) -> str:
-    return "unknown" if value is None else f"{value:,}"
-
-
-def _bytes(b: Mapping[str, Any]) -> str:
-    if b.get("payload") is None:
-        return "(no payload built)"
-    return f"{b['payload']:,} of {b['budget']:,} bytes"
 
 
 def report_json(r: DemoReport) -> dict[str, Any]:

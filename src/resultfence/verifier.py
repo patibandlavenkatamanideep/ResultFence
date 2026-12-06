@@ -14,9 +14,10 @@ from types import MappingProxyType
 from collections.abc import Mapping
 
 from .config import Limits
-from .contracts import Contract, CursorContract, OffsetContract
+from .contracts import Contract, CursorContract, LinkContract, OffsetContract
 from .model import (
     ABSENT_STATE,
+    OK,
     INVALID_STATE,
     NULL_STATE,
     CheckState,
@@ -60,7 +61,13 @@ _CHECK_CODES: dict[str, frozenset[Reason]] = {
     "metadata": frozenset({Reason.METADATA_MISSING, Reason.METADATA_INVALID, Reason.METADATA_CONFLICT}),
     "keys": frozenset({Reason.KEY_INVALID, Reason.DUPLICATE_KEYS}),
     "continuation": frozenset(
-        {Reason.CURSOR_REPEATED, Reason.OFFSET_GAP, Reason.OFFSET_NOT_ADVANCING, Reason.EMPTY_PAGE_WITH_MORE}
+        {
+            Reason.CURSOR_REPEATED,
+            Reason.CONTINUATION_OUT_OF_SCOPE,
+            Reason.OFFSET_GAP,
+            Reason.OFFSET_NOT_ADVANCING,
+            Reason.EMPTY_PAGE_WITH_MORE,
+        }
     ),
     "limits": frozenset({Reason.LIMIT_EXCEEDED}),
 }
@@ -109,6 +116,8 @@ class Tracker:
         self.snapshot_changed = False
         self.terminal_page: int | None = None
         self.last_signal: Signal | None = None
+        self.advertised_last_page: int | None = None
+        self.cap_flagged = False
 
     def step(self, f: PageFacts) -> tuple[Signal, list[Finding]]:
         c = self.contract
@@ -118,7 +127,7 @@ class Tracker:
             found.append(Finding(Reason.METADATA_CONFLICT, f.page, "pagination", "page observed after a terminal page"))
         if dict(f.request) != self.expected_request:
             found.append(Finding(Reason.METADATA_CONFLICT, f.page, "request", "request does not continue from the previous page"))
-        if isinstance(c, CursorContract):
+        if isinstance(c, (CursorContract, LinkContract)):
             self.requested_cursors.add(f.request.get("cursor"))
         if f.status is not PageStatus.OK:
             detail = f"{f.attempts} attempt(s); {f.error_class or 'unspecified'}"
@@ -133,9 +142,15 @@ class Tracker:
         self._incomplete(f, found)
         if c.total_field is not None:
             self._total(f, found)
+        self._cap(f, found)
         if c.snapshot_field is not None:
             self._snapshot(f, found)
-        signal = self._cursor(f, found) if isinstance(c, CursorContract) else self._offset(f, found)
+        if isinstance(c, CursorContract):
+            signal = self._cursor(f, found)
+        elif isinstance(c, LinkContract):
+            signal = self._link(f, found)
+        else:
+            signal = self._offset(f, found)
         # Collection faults stop the run. A snapshot change does not: it blocks
         # anyway, and collection is still reported on its own terms.
         if signal is Signal.CONTINUE and any(x.code not in CONSISTENCY_CODES for x in found):
@@ -189,6 +204,8 @@ class Tracker:
             self.total_reliable = False
             found.append(Finding(Reason.TOTAL_CHANGED, f.page, name, f"total changed from {self.first_total} to {ob.value}"))
 
+        if getattr(c, "total_is_exact", True) is False:
+            self.total_exact = False  # declared an estimate by the contract
         if c.total_exact_field is None:
             return
         ex = f.total_exact
@@ -213,6 +230,78 @@ class Tracker:
             self.snapshot_invalid += 1
         else:
             self.snapshot_absent += 1
+
+    def _cap(self, f: PageFacts, found: list[Finding]) -> None:
+        cap = getattr(self.contract, "result_cap", None)
+        if cap is not None and f.total.ok and f.total.value > cap and not self.cap_flagged:
+            self.cap_flagged = True
+            detail = f"source reports {f.total.value:,} results; at most {cap:,} are reachable"
+            found.append(Finding(Reason.SOURCE_INCOMPLETE, f.page, self.contract.total_field, detail))
+
+    def _link(self, f: PageFacts, found: list[Finding]) -> Signal:
+        c = self.contract
+        assert isinstance(c, LinkContract)
+        if f.has_more.state != OK:
+            found.append(Finding(Reason.METADATA_INVALID, f.page, "link", "Link header could not be parsed"))
+            return Signal.HALT
+        page = f.request.get("page")
+        if c.page_param is not None:
+            lp = f.last_page
+            if lp.state == INVALID_STATE:
+                found.append(Finding(Reason.METADATA_INVALID, f.page, "link", "last link has no valid page number"))
+                return Signal.HALT
+            if lp.ok:
+                if self.advertised_last_page is None:
+                    self.advertised_last_page = lp.value
+                elif lp.value != self.advertised_last_page:
+                    detail = f"advertised last page changed from {self.advertised_last_page} to {lp.value}"
+                    found.append(Finding(Reason.METADATA_CONFLICT, f.page, "link", detail))
+                    return Signal.HALT
+        last = self.advertised_last_page
+
+        if f.has_more.value is False:
+            if c.page_param is not None and last is not None and page != last:
+                detail = f"pagination ended on page {page}; page {last} was advertised as last"
+                found.append(Finding(Reason.METADATA_CONFLICT, f.page, "link", detail))
+            return Signal.TERMINAL
+        if f.item_count == 0:
+            found.append(Finding(Reason.EMPTY_PAGE_WITH_MORE, f.page, c.items_field or "body", "empty page claims more results"))
+            return Signal.HALT
+        scope = f.next_in_scope
+        if scope.state != OK:
+            detail = "request URL not reported, so the next link's scope cannot be checked"
+            found.append(Finding(Reason.METADATA_MISSING, f.page, "link", detail))
+            return Signal.HALT
+        if scope.value is False:
+            detail = "next link changes the origin or a query parameter other than continuation"
+            found.append(Finding(Reason.CONTINUATION_OUT_OF_SCOPE, f.page, "link", detail))
+            return Signal.HALT
+        nc = f.next_cursor
+        if nc.state != OK:
+            found.append(Finding(Reason.METADATA_INVALID, f.page, "link", "next link carries no usable continuation"))
+            return Signal.HALT
+        if nc.value in self.requested_cursors:
+            found.append(Finding(Reason.CURSOR_REPEATED, f.page, "link", "next link repeats a continuation already requested"))
+            return Signal.HALT
+        next_page = None
+        if c.page_param is not None:
+            np = f.next_page
+            if not np.ok:
+                found.append(Finding(Reason.METADATA_INVALID, f.page, "link", "next link has no valid page number"))
+                return Signal.HALT
+            if isinstance(page, int) and np.value <= page:
+                found.append(Finding(Reason.CURSOR_REPEATED, f.page, "link", f"next page {np.value} does not advance past {page}"))
+                return Signal.HALT
+            if isinstance(page, int) and np.value > page + 1:
+                found.append(Finding(Reason.OFFSET_GAP, f.page, "link", f"next link skips from page {page} to {np.value}"))
+                return Signal.HALT
+            if last is not None and isinstance(page, int) and page >= last:
+                detail = f"page {page} claims more results beyond the advertised last page {last}"
+                found.append(Finding(Reason.METADATA_CONFLICT, f.page, "link", detail))
+                return Signal.HALT
+            next_page = np.value
+        self.expected_request = {"cursor": nc.value, "page": next_page}
+        return Signal.CONTINUE
 
     def _cursor(self, f: PageFacts, found: list[Finding]) -> Signal:
         c = self.contract
@@ -316,6 +405,10 @@ def verify(contract: Contract, run: RunFacts, limits: Limits | None = None) -> V
     distinct = len(t.seen_keys)
     # Count agreement is evaluated only on an otherwise clean run, so a
     # reason list names root causes rather than their arithmetic side effects.
+    cap = getattr(contract, "result_cap", None)
+    if cap is not None and terminal and t.observed >= cap and not t.cap_flagged:
+        detail = f"collection reached the documented cap of {cap} results"
+        findings.append(Finding(Reason.SOURCE_INCOMPLETE, None, "result_cap", detail))
     count_evaluated = terminal and total_usable and not collection_faults()
     if count_evaluated and (t.observed != t.first_total or distinct != t.first_total):
         findings.append(
@@ -425,7 +518,7 @@ def _not_observed(
     if contract.total_field is None:
         notes.append("exact total: the contract defines none, so completeness rests on the terminal signal")
     elif not t.total_exact:
-        notes.append("exact total: the source did not mark its total as exact; no count agreement is claimed")
+        notes.append("exact total: the total is not exact (an estimate by contract or unmarked by the source); no count agreement is claimed")
     if contract.snapshot_field is None:
         notes.append("snapshot: the contract defines none; no point-in-time view is claimed")
     elif consistency is ConsistencyState.NOT_PROVIDED:

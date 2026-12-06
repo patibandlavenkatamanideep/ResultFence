@@ -27,7 +27,15 @@ from collections.abc import Callable
 sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve().parents[1] / "src")]
 
 from helpers import cursor_pages, make_items, offset_pages, run_fence  # noqa: E402
-from resultfence import Allowed, CursorContract, Limits, OffsetContract, TransientFetchError  # noqa: E402
+from resultfence import (  # noqa: E402
+    Allowed,
+    CursorContract,
+    Limits,
+    LinkContract,
+    OffsetContract,
+    PageResponse,
+    TransientFetchError,
+)
 
 LIMITS = Limits(max_pages=500, max_records=100_000, retry_delay_seconds=0)
 CLASSES = ("correct_allow", "correct_block", "blind_spot", "false_allow", "false_block")
@@ -316,6 +324,185 @@ def o_silent_omission(rng):
     return Case(offset_pages(n - 1, ps, items=kept), _ids(items), _offset_contract(ps), "ALLOW", blind=True)
 
 
+# --- link family (RFC 8288 Link headers, GitHub-style page numbers) ---------
+
+LINK_ORIGIN = "https://api.example.test"
+
+
+def _link_contract(ps: int) -> LinkContract:
+    return LinkContract(name="sweep.link", page_size=ps)
+
+
+def _link_base(rng, *, last: bool = True, n_min: int = 0):
+    n, ps = rng.randint(n_min, 60), rng.randint(1, 15)
+    items = make_items(n)
+    return items, link_pages(items, ps, last=last), ps
+
+
+def link_pages(items: list[dict[str, Any]], ps: int, *, last: bool = True) -> list[dict[str, Any]]:
+    """Editable page specs. Links point at a different path, as GitHub's do."""
+    chunks = [items[i : i + ps] for i in range(0, len(items), ps)] or [[]]
+    pages = []
+    for k, chunk in enumerate(chunks, start=1):
+        spec: dict[str, Any] = {
+            "records": [dict(r) for r in chunk],
+            "url": f"{LINK_ORIGIN}/items?" + (f"page={k}&" if k > 1 else "") + f"per_page={ps}",
+            "links": {},
+        }
+        if k < len(chunks):
+            spec["links"]["next"] = _link_url(ps, k + 1)
+            if last:
+                spec["links"]["last"] = _link_url(ps, len(chunks))
+        pages.append(spec)
+    return pages
+
+
+def _link_url(ps: int, page: int, origin: str = LINK_ORIGIN, extra: str = "") -> str:
+    return f"{origin}/repositories/7/items?per_page={ps}&page={page}{extra}"
+
+
+def _responses(pages: list[Any]) -> list[Any]:
+    out = []
+    for spec in pages:
+        if not isinstance(spec, dict):
+            out.append(spec)
+            continue
+        headers = {}
+        if spec.get("raw_link") is not None:
+            headers["link"] = spec["raw_link"]
+        elif spec["links"]:
+            headers["link"] = ", ".join(f'<{u}>; rel="{rel}"' for rel, u in spec["links"].items())
+        out.append(PageResponse(spec.get("body", spec["records"]), headers, spec["url"]))
+    return out
+
+
+def _link_case(pages, items, ps, expect, **kw) -> Case:
+    return Case(_responses(pages), _ids(items), _link_contract(ps), expect, **kw)
+
+
+def _not_last(pages, rng, start: int = 0) -> dict[str, Any]:
+    _need(len(pages) - 1 > start)
+    return pages[rng.randint(start, len(pages) - 2)]
+
+
+def l_valid(rng):
+    items, pages, ps = _link_base(rng)
+    return _link_case(pages, items, ps, "ALLOW")
+
+
+def l_valid_no_last(rng):
+    items, pages, ps = _link_base(rng, last=False)
+    return _link_case(pages, items, ps, "ALLOW")
+
+
+def l_fetch_fail(rng):
+    items, pages, ps = _link_base(rng)
+    return _link_case(pages, items, ps, "BLOCK", failures={rng.randint(1, len(pages)): [TransientFetchError()] * 3})
+
+
+def l_next_dropped(rng):
+    items, pages, ps = _link_base(rng)
+    del _not_last(pages, rng)["links"]["next"]
+    return _link_case(pages, items, ps, "BLOCK")
+
+
+def l_page_skipped(rng):
+    items, pages, ps = _link_base(rng)
+    page = _not_last(pages, rng)
+    k = pages.index(page) + 1
+    page["links"]["next"] = _link_url(ps, k + rng.randint(2, 3))
+    return _link_case(pages, items, ps, "BLOCK")
+
+
+def l_page_repeated(rng):
+    items, pages, ps = _link_base(rng)
+    page = _not_last(pages, rng)
+    k = pages.index(page) + 1
+    page["links"]["next"] = _link_url(ps, rng.randint(1, k))
+    return _link_case(pages, items, ps, "BLOCK")
+
+
+def l_out_of_scope(rng):
+    items, pages, ps = _link_base(rng)
+    page = _not_last(pages, rng)
+    k = pages.index(page) + 1
+    page["links"]["next"] = rng.choice([
+        _link_url(ps, k + 1, origin="https://other.example.test"),
+        _link_url(ps, k + 1, origin="http://api.example.test"),
+        _link_url(ps, k + 1, origin="https://user@api.example.test"),
+        _link_url(ps, k + 1, extra="&state=all"),
+    ])
+    return _link_case(pages, items, ps, "BLOCK")
+
+
+def l_last_changed(rng):
+    items, pages, ps = _link_base(rng)
+    page = _not_last(pages, rng, start=1)
+    page["links"]["last"] = _link_url(ps, len(pages) + rng.choice([1, 5]))
+    return _link_case(pages, items, ps, "BLOCK")
+
+
+def l_link_malformed(rng):
+    items, pages, ps = _link_base(rng)
+    rng.choice(pages)["raw_link"] = rng.choice(['<x>; rel="next" <y>; rel="last"', "garbage", '<a; rel="next"', " , "])
+    return _link_case(pages, items, ps, "BLOCK")
+
+
+def l_link_lost_later(rng):
+    """The whole header vanishes after page 1, where rel=last was advertised."""
+    items, pages, ps = _link_base(rng)
+    _not_last(pages, rng, start=1)["links"] = {}
+    return _link_case(pages, items, ps, "BLOCK")
+
+
+def l_duplicate_key(rng):
+    items, pages, ps = _link_base(rng)
+    _need(len(items) >= 2)
+    rows = [r for p in pages for r in p["records"]]
+    a, b = rng.sample(rows, 2)
+    b["id"] = a["id"]
+    return _link_case(pages, items, ps, "BLOCK")
+
+
+def l_empty_page_with_more(rng):
+    items, pages, ps = _link_base(rng)
+    _not_last(pages, rng)["records"] = []
+    return _link_case(pages, items, ps, "BLOCK")
+
+
+def l_invalid_body(rng):
+    items, pages, ps = _link_base(rng)
+    page = rng.choice(pages)
+    page["body"] = rng.choice([b"[{", b"\xff\xfe", {"items": page["records"]}, b'"text"'])
+    return _link_case(pages, items, ps, "BLOCK")
+
+
+def l_short_middle_page(rng):
+    """A middle page loses a record; links stay consistent. GitHub does not
+    promise full pages before the last, so this is undetectable."""
+    items, pages, ps = _link_base(rng, n_min=2)
+    page = _not_last(pages, rng)
+    _need(len(page["records"]) >= 2)  # an emptied page claiming more is detectable, not this class
+    page["records"].pop(rng.randrange(len(page["records"])))
+    return _link_case(pages, items, ps, "ALLOW", blind=True)
+
+
+def l_link_lost_first(rng):
+    """Page 1 loses its Link header: identical to a single-page result."""
+    items, pages, ps = _link_base(rng)
+    _need(len(pages) >= 2)
+    pages[0]["links"] = {}
+    return _link_case(pages, items, ps, "ALLOW", blind=True)
+
+
+def l_silent_truncation_no_last(rng):
+    """Links without rel=last; the source stops early with a clean final page."""
+    items, _, ps = _link_base(rng, n_min=2)
+    kept = items[: rng.randint(1, len(items) - 1)]
+    return _link_case(link_pages(kept, ps, last=False), items, ps, "ALLOW", blind=True)
+
+
+
 MUTATIONS: dict[str, dict[str, Callable[[random.Random], Case]]] = {
     "cursor": {
         "valid": c_valid,
@@ -351,6 +538,24 @@ MUTATIONS: dict[str, dict[str, Callable[[random.Random], Case]]] = {
         "duplicate_key": o_duplicate_key,
         "empty_early": o_empty_early,
         "silent_omission": o_silent_omission,
+    },
+    "link": {
+        "valid": l_valid,
+        "valid_no_last": l_valid_no_last,
+        "fetch_fail": l_fetch_fail,
+        "next_dropped": l_next_dropped,
+        "page_skipped": l_page_skipped,
+        "page_repeated": l_page_repeated,
+        "out_of_scope": l_out_of_scope,
+        "last_changed": l_last_changed,
+        "link_malformed": l_link_malformed,
+        "link_lost_later": l_link_lost_later,
+        "duplicate_key": l_duplicate_key,
+        "empty_page_with_more": l_empty_page_with_more,
+        "invalid_body": l_invalid_body,
+        "short_middle_page": l_short_middle_page,
+        "link_lost_first": l_link_lost_first,
+        "silent_truncation_no_last": l_silent_truncation_no_last,
     },
 }
 

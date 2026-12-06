@@ -32,4 +32,7 @@ def test_blind_spots_are_counted_not_passed(tally):
         ("cursor", "silent_omission"): CASES,
         ("cursor", "silent_truncation_no_total"): CASES,
         ("offset", "silent_omission"): CASES,
+        ("link", "short_middle_page"): CASES,
+        ("link", "link_lost_first"): CASES,
+        ("link", "silent_truncation_no_last"): CASES,
     }

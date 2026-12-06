@@ -17,9 +17,16 @@ from .verifier import Signal, Tracker
 
 
 class FetchError(Exception):
-    """Base class for failures a fetch callable reports deliberately."""
+    """A failure a fetch callable reports deliberately. ``category`` is a
+    short, non-sensitive label (for example ``http_404``) recorded in
+    evidence; the message never is."""
 
     category = "error"
+
+    def __init__(self, *args: object, category: str | None = None) -> None:
+        super().__init__(*args)
+        if category is not None:
+            self.category = category
 
 
 class TransientFetchError(FetchError):
@@ -38,15 +45,15 @@ def _classify(exc: Exception) -> tuple[str, bool]:
     """Map an exception to (category, retryable). Messages are never kept:
     they can carry URLs, tokens or response bodies."""
     if isinstance(exc, FetchAuthorizationError):
-        return "authorization", False
+        return exc.category, False
     if isinstance(exc, TransientFetchError):
-        return "transient", True
+        return exc.category, True
+    if isinstance(exc, FetchError):
+        return exc.category, False
     if isinstance(exc, TimeoutError):
         return "timeout", True
     if isinstance(exc, ConnectionError):
         return "connection", True
-    if isinstance(exc, FetchError):
-        return exc.category, False
     return "error", False
 
 

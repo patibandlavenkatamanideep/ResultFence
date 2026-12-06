@@ -12,7 +12,7 @@ from .collector import (
     TransientFetchError,
 )
 from .config import ConfigurationError, Limits, Policy
-from .contracts import CursorContract, OffsetContract
+from .contracts import CursorContract, LinkContract, OffsetContract
 from .delivery import HandoffManifest
 from .evidence import EvidenceSink, EvidenceWriteError, InMemoryEvidenceSink, JsonlEvidenceSink
 from .fence import Allowed, Blocked, HandoffRequired, ResultFence, accept_handoff
@@ -22,6 +22,7 @@ from .model import (
     ConsistencyState,
     Decision,
     DeliveryState,
+    PageResponse,
     Reason,
 )
 from .replay import ReplayInputError, ReplayResult, replay_decision
@@ -47,7 +48,9 @@ __all__ = [
     "InMemoryEvidenceSink",
     "JsonlEvidenceSink",
     "Limits",
+    "LinkContract",
     "OffsetContract",
+    "PageResponse",
     "Policy",
     "QueryScope",
     "Reason",

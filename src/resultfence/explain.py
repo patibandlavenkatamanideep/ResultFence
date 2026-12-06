@@ -22,6 +22,7 @@ _HINTS = {
     Reason.METADATA_INVALID: "Check that the contract matches the pagination metadata the source returns.",
     Reason.METADATA_CONFLICT: _PAGINATION_FAULT,
     Reason.CURSOR_REPEATED: _PAGINATION_FAULT,
+    Reason.CONTINUATION_OUT_OF_SCOPE: "The source tried to change the approved query; report it to the source owner.",
     Reason.OFFSET_GAP: _PAGINATION_FAULT,
     Reason.OFFSET_NOT_ADVANCING: _PAGINATION_FAULT,
     Reason.EMPTY_PAGE_WITH_MORE: _PAGINATION_FAULT,
@@ -69,6 +70,8 @@ def explanation(
         return f"{page} has contradictory pagination metadata ({f.field})."
     if code is Reason.CURSOR_REPEATED:
         return f"{page} returned a cursor that was already used, so pagination did not advance."
+    if code is Reason.CONTINUATION_OUT_OF_SCOPE:
+        return f"{page} linked to a next page outside the approved origin or query, so it was not followed."
     if code is Reason.OFFSET_GAP:
         return f"{page} started after the requested offset, so records may have been skipped."
     if code is Reason.OFFSET_NOT_ADVANCING:
@@ -88,6 +91,8 @@ def explanation(
     if code is Reason.SNAPSHOT_CHANGED:
         return f"The source snapshot changed during collection (page {f.page})."
     if code is Reason.SOURCE_INCOMPLETE:
+        if f.field == "result_cap" or (f.detail or "").startswith("source reports"):
+            return f"The source caps this result set ({f.detail}), so pagination cannot reach all of it."
         return f"The source flagged its own results as incomplete (page {f.page})."
     if code is Reason.LIMIT_EXCEEDED:
         return f"Collection stopped at the configured {f.detail or f.field} limit; {observed}."
