@@ -9,6 +9,8 @@ retaining customer identifiers.
 
 from __future__ import annotations
 
+import re
+
 from dataclasses import dataclass, field
 from enum import Enum
 from types import MappingProxyType
@@ -121,6 +123,23 @@ class PageResponse:
 
     def __repr__(self) -> str:  # bodies and URLs can be sensitive
         return f"PageResponse(<{len(self.headers)} headers>)"
+
+
+_ERROR_CLASS = re.compile(r"[a-z][a-z0-9_]{0,47}")
+
+
+@dataclass(frozen=True)
+class InvalidBody:
+    """An adapter's finding that a response arrived but breaks the structure
+    its source declares (for example an MCP tool's output schema). The page
+    is recorded as ``PAGE_BODY_INVALID`` with this ``error_class``, a short
+    non-sensitive label; no response content is kept."""
+
+    error_class: str
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.error_class, str) or not _ERROR_CLASS.fullmatch(self.error_class):
+            raise ValueError("error_class must be a short snake_case label")
 
 
 @dataclass(frozen=True)

@@ -18,7 +18,7 @@ from urllib.parse import parse_qsl, urljoin, urlsplit
 
 from .config import ConfigurationError
 from .links import LinkHeaderError, parse_link_header
-from .model import ABSENT, INVALID, NULL, OK, Obs, PageFacts, PageResponse, PageStatus
+from .model import ABSENT, INVALID, NULL, OK, InvalidBody, Obs, PageFacts, PageResponse, PageStatus
 
 KEY_TYPES = ("str", "int")
 CURSOR_SOURCES = ("field", "last_key")
@@ -387,7 +387,8 @@ def read_page(
     """Validate one fetched body. Returns (facts, records, raw continuation).
 
     Accepts UTF-8 JSON bytes, JSON text, an already-parsed document, or any
-    of these wrapped in a ``PageResponse`` with headers. Records are returned
+    of these wrapped in a ``PageResponse`` with headers, or an adapter's
+    ``InvalidBody`` finding. Records are returned
     only for a structurally valid page.
     """
     headers: Mapping[str, str] = {}
@@ -398,6 +399,9 @@ def read_page(
     def failed(status: PageStatus, error_class: str) -> tuple[PageFacts, list[Any], Any]:
         facts = PageFacts(page, request.identity, attempts, status, error_class)
         return facts, [], None
+
+    if isinstance(body, InvalidBody):  # the adapter already found the body invalid
+        return failed(PageStatus.BODY_INVALID, body.error_class)
 
     from_text = False
     if isinstance(body, (bytes, bytearray, memoryview)):
