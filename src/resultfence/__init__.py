@@ -22,6 +22,7 @@ from .model import (
     ConsistencyState,
     Decision,
     DeliveryState,
+    InvalidBody,
     PageResponse,
     Reason,
 )
@@ -50,6 +51,7 @@ __all__ = [
     "Limits",
     "LinkContract",
     "OffsetContract",
+    "InvalidBody",
     "PageResponse",
     "Policy",
     "QueryScope",

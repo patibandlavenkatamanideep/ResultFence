@@ -6,6 +6,17 @@ Nothing is released yet. Version numbers follow the package version in `pyprojec
 
 ### Added
 
+- **First MCP integration.** `resultfence mcp serve` fences explicitly mapped read-only tools on one upstream MCP server and serves them to a host over stdio.
+  - It is built on MCP Python SDK 2.3.0, pinned through the new optional extra `resultfence[mcp]`. The core still has no runtime dependencies.
+  - The upstream connection is pinned to protocol revision `2025-11-25` or `2026-07-28`. Startup fails on any other.
+  - Startup also fails unless every mapped tool is listed, has an output schema with the contract's result fields, has an input schema with every argument sent, and carries no read-only-contradicting annotation. The definition is checked again before each run.
+  - Structured content is the page body, validated against the tool's output schema. Text content is never parsed.
+  - `isError` results, JSON-RPC errors, closed connections and input requests block without a retry. Timeouts are retried only for tools the operator declares retryable.
+  - ALLOW returns exactly the checked payload as text. BLOCK returns the small `resultfence.block.v1` envelope with `isError: true`.
+  - Unmapped tools are never exposed or forwarded. Host arguments are typed and bounded, and cannot carry continuation.
+  - `mcp serve --max-output-bytes N` can only lower each tool's delivery budget, for example to the size a host keeps inline.
+  - `resultfence mcp demo` runs host → fenced server → synthetic billing MCP server over real stdio. Its scenarios are `healthy`, `page-failure`, `over-budget`, `empty` and `small`. `mcp demo-config` prints the demo mapping.
+- **Claude Code as the named host.** Claude Code 2.1.322 ran headless against the fenced server in four runs, recorded in the README. In one, an allowed 309,940-byte result reached the host intact, but Claude Code moved it to a file instead of showing it to the model. With a 50,000-byte budget, the same request blocked before delivery.
 - **First external integration: GitHub REST.** `resultfence github` fences one documented endpoint (`tags`, `branches`, `releases`, `issues`, `pulls`, `search-repositories`; API version `2022-11-28`), live or from a recorded fixture. Search treats `total_count` as an estimate and blocks with `SOURCE_INCOMPLETE` when the source reports more than its 1,000-result cap, when a run reaches the cap, or on `incomplete_results: true`.
 - **`LinkContract`** for RFC 8288 `Link` header pagination, with a strict `Link` parser.
   - Only continuation values are taken from a link. Requests are rebuilt from the approved origin and path, and a link to another origin, scheme, userinfo or query blocks with the new reason `CONTINUATION_OUT_OF_SCOPE`.
@@ -18,6 +29,7 @@ Nothing is released yet. Version numbers follow the package version in `pyprojec
   - Statuses map to recorded error classes; only 500, 502, 503 and 504, timeouts, connection failures and short bodies are retried.
 - **Recorded fixtures.** `--record` writes `resultfence.http-fixture.v1` files that keep no request headers. Three public fixtures, recorded unauthenticated on 2026-12-05, ship in the package: `markupsafe-tags` (ALLOW), `pallets-jinja-search` (ALLOW) and `microsoft-search-cap` (BLOCK, `SOURCE_INCOMPLETE`).
 - **Tests.**
+  - 86 MCP tests: the mapping, the gate over in-memory JSON-RPC with both protocol pins, and the stdio path through child processes. Without the SDK installed, the MCP modules are skipped.
   - A `Link` family in the generative sweep. The sweep is now 1,410 cases in 47 classes: 0 false allows, 0 false blocks, 180 counted blind spots.
   - Tests that replay the recorded fixtures with planted faults.
   - HTTP source tests against a local server through the real `urllib` transport.
@@ -26,6 +38,8 @@ Nothing is released yet. Version numbers follow the package version in `pyprojec
 
 ### Changed
 
+- `InvalidBody(error_class)` lets an adapter report a response that breaks its declared structure, such as an MCP output-schema violation, as `PAGE_BODY_INVALID`.
+- CLI errors from task groups show the underlying exception rather than the group.
 - `FetchError` carries an optional `category`, recorded in evidence as the page's error class.
 - The cap's `SOURCE_INCOMPLETE` explanation names the cap, and its numbers are comma-formatted.
 - The demo's text renderer moved to `resultfence.report` and is shared with `resultfence github`. Demo output is unchanged.
