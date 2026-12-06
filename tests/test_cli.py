@@ -1,6 +1,7 @@
 """CLI exit codes and output, run in-process."""
 
 import json
+import sys
 
 import pytest
 
@@ -64,3 +65,9 @@ def test_unwritable_evidence_path_blocks_the_healthy_demo(tmp_path, capsys):
     code = main(["demo", "--scenario", "healthy", "--evidence", str(tmp_path / "no" / "ev.jsonl")])
     assert code == 3
     assert "EVIDENCE_WRITE_FAILED" in capsys.readouterr().out
+
+
+def test_mcp_without_the_optional_sdk_is_reported(monkeypatch, capsys):
+    monkeypatch.setitem(sys.modules, "mcp", None)  # makes `import mcp` raise ImportError
+    assert main(["mcp", "demo"]) == 1
+    assert "pip install 'resultfence[mcp]'" in capsys.readouterr().err

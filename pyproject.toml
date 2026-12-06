@@ -19,6 +19,8 @@ classifiers = [
 
 [project.optional-dependencies]
 test = ["pytest>=7"]
+# The MCP integration; pinned to the SDK version it was built and tested against.
+mcp = ["mcp==2.3.0"]
 
 [project.scripts]
 resultfence = "resultfence.cli:main"
