@@ -1,0 +1,129 @@
+{
+ "fixture_schema": "resultfence.bench-fixture.v1",
+ "name": "multi-15",
+ "about": "A healthy result spread over three pages of five.",
+ "account": "acct_1002",
+ "snapshot": "snap_2026-12-01T00:00:00Z",
+ "invoices": [
+  {
+   "id": "inv_00001",
+   "customer": "Kestrel Freight",
+   "amount_cents": 8919,
+   "currency": "USD",
+   "due_date": "2026-09-02",
+   "status": "unpaid"
+  },
+  {
+   "id": "inv_00002",
+   "customer": "Café Lumière",
+   "amount_cents": 16838,
+   "currency": "USD",
+   "due_date": "2026-09-03",
+   "status": "unpaid"
+  },
+  {
+   "id": "inv_00003",
+   "customer": "Ødegaard Tooling",
+   "amount_cents": 24757,
+   "currency": "USD",
+   "due_date": "2026-09-04",
+   "status": "unpaid"
+  },
+  {
+   "id": "inv_00004",
+   "customer": "Ríos Ingeniería",
+   "amount_cents": 32676,
+   "currency": "USD",
+   "due_date": "2026-09-05",
+   "status": "unpaid"
+  },
+  {
+   "id": "inv_00005",
+   "customer": "Harbor & Pine",
+   "amount_cents": 40595,
+   "currency": "USD",
+   "due_date": "2026-09-06",
+   "status": "unpaid"
+  },
+  {
+   "id": "inv_00006",
+   "customer": "桜 Ceramics",
+   "amount_cents": 48514,
+   "currency": "USD",
+   "due_date": "2026-09-07",
+   "status": "unpaid"
+  },
+  {
+   "id": "inv_00007",
+   "customer": "Northgate Labs",
+   "amount_cents": 56433,
+   "currency": "USD",
+   "due_date": "2026-09-08",
+   "status": "unpaid"
+  },
+  {
+   "id": "inv_00008",
+   "customer": "Brightwater Supply Co.",
+   "amount_cents": 64352,
+   "currency": "USD",
+   "due_date": "2026-09-09",
+   "status": "unpaid"
+  },
+  {
+   "id": "inv_00009",
+   "customer": "Kestrel Freight",
+   "amount_cents": 72271,
+   "currency": "USD",
+   "due_date": "2026-09-10",
+   "status": "unpaid"
+  },
+  {
+   "id": "inv_00010",
+   "customer": "Café Lumière",
+   "amount_cents": 80190,
+   "currency": "USD",
+   "due_date": "2026-09-11",
+   "status": "unpaid"
+  },
+  {
+   "id": "inv_00011",
+   "customer": "Ødegaard Tooling",
+   "amount_cents": 88109,
+   "currency": "USD",
+   "due_date": "2026-09-12",
+   "status": "unpaid"
+  },
+  {
+   "id": "inv_00012",
+   "customer": "Ríos Ingeniería",
+   "amount_cents": 96028,
+   "currency": "USD",
+   "due_date": "2026-09-13",
+   "status": "unpaid"
+  },
+  {
+   "id": "inv_00013",
+   "customer": "Harbor & Pine",
+   "amount_cents": 103947,
+   "currency": "USD",
+   "due_date": "2026-09-14",
+   "status": "unpaid"
+  },
+  {
+   "id": "inv_00014",
+   "customer": "桜 Ceramics",
+   "amount_cents": 111866,
+   "currency": "USD",
+   "due_date": "2026-09-15",
+   "status": "unpaid"
+  },
+  {
+   "id": "inv_00015",
+   "customer": "Northgate Labs",
+   "amount_cents": 119785,
+   "currency": "USD",
+   "due_date": "2026-09-16",
+   "status": "unpaid"
+  }
+ ]
+}

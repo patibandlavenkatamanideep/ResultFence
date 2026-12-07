@@ -29,9 +29,10 @@ resultfence = "resultfence.cli:main"
 packages = ["src/resultfence"]
 
 [tool.hatch.build.targets.sdist]
-include = ["src/resultfence", "tests", "scripts", "README.md", "PROJECT.md", "LICENSE"]
+include = ["src/resultfence", "tests", "scripts", "benchmarks", "docs", "README.md", "PROJECT.md", "LICENSE"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["src", "tests"]
+# "." lets the tests import the benchmark harness (benchmarks/harness), which is not packaged.
+pythonpath = ["src", "tests", "."]
 addopts = "-q"

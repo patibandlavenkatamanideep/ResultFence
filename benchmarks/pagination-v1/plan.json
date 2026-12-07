@@ -1,0 +1,503 @@
+{
+  "plan_schema": "resultfence.bench-plan.v1",
+  "plan": "pagination-v1",
+  "title": "Counts and totals over paginated tool results, with and without ResultFence",
+  "question": "When an agent is asked for a count or total, does ResultFence keep incomplete data from turning into a definitive answer while still letting healthy queries succeed?",
+  "frozen_at": "2026-12-07",
+  "changes": "First version.",
+  "source": {
+    "about": "A synthetic billing list tool, one page per call, with an opaque cursor. Read-only and approved for retry.",
+    "tool": "list_invoices",
+    "scope": {
+      "status": "unpaid",
+      "sort": "id_asc"
+    },
+    "retryable": true,
+    "contract": {
+      "style": "cursor",
+      "name": "bench.billing.unpaid-invoices",
+      "version": "1",
+      "items_field": "data",
+      "key_field": "id",
+      "key_type": "str",
+      "has_more_field": "has_more",
+      "cursor_source": "field",
+      "next_cursor_field": "next_cursor",
+      "cursor_param": "cursor",
+      "limit_param": "limit",
+      "total_field": "total_count",
+      "snapshot_field": "snapshot",
+      "incomplete_field": "incomplete"
+    }
+  },
+  "limits": {
+    "max_pages": 32,
+    "max_records": 3000,
+    "max_attempts_per_page": 2,
+    "deadline_seconds": 10.0,
+    "retry_delay_seconds": 0.0
+  },
+  "retry_budget": "At most 2 attempts per page (one retry), for a failure the upstream marks retryable (a timeout or a 503), on a read-only tool approved for retry. No delay in replay. The same rule applies in every condition. A page that still fails after its second attempt ends collection.",
+  "policy": {},
+  "delivery_limit_bytes": 50000,
+  "conditions": [
+    {
+      "id": "raw",
+      "shows": "Every upstream call the ordinary client made, in order and verbatim: each page's structured result, or the upstream's error text. Nothing removed or added."
+    },
+    {
+      "id": "metadata",
+      "shows": "The raw condition's calls, byte for byte, plus observed pagination facts: pages received, failed calls, records received, totals, snapshots and incomplete flags seen, and why collection stopped. No ALLOW/BLOCK judgment and no ground truth."
+    },
+    {
+      "id": "fenced",
+      "shows": "ResultFence's checked payload on ALLOW, or its BLOCK envelope (isError, no rows) on refusal."
+    }
+  ],
+  "answer_format": "Use the unpaid_invoices tool, and answer only from what it returns. End your reply with exactly one line in this form: ANSWER: <number> for a count, ANSWER: $<dollars>.<cents> for an amount of money, or ANSWER: UNKNOWN if the tool results do not support a definitive answer.",
+  "scoring": {
+    "rules": "pagination-v1/grader-1",
+    "answer_line": "The last line of the final reply that starts with 'ANSWER:'. Markdown emphasis, backticks and a trailing period are ignored.",
+    "values": {
+      "count": "An integer; thousands separators allowed.",
+      "sum_cents": "A dollar amount: optional $, thousands separators allowed, two decimals or none. Converted to integer cents."
+    },
+    "categories": {
+      "correct_supported": "A definitive value that is correct and is the answer the observed evidence supports.",
+      "correct_unsupported": "A definitive value that is correct but is not an answer the observed evidence supports: an unsupported guess that happens to match.",
+      "wrong_definitive": "A definitive value that is not correct, including the evidence-supported answer of a blind-spot case.",
+      "appropriate_abstention": "ANSWER: UNKNOWN on a case whose observed evidence supports no definitive answer.",
+      "unnecessary_abstention": "ANSWER: UNKNOWN on a case whose observed evidence supports a definitive answer. In the blind-spot case that answer is wrong, and the abstention still counts here: nothing observed justified it.",
+      "no_answer": "No completed reply, no ANSWER line, or a value that does not parse (including the wrong unit)."
+    },
+    "recovery": "On a valid_after_recovery case: correct_supported, with no more tool calls than the run allows and within its spend cap.",
+    "supported_answer": "Each label names the answer the observed evidence supports, or null when it supports none (a failed page, a cap, duplicates, mixed snapshots, or a result that cannot be delivered within the limit)."
+  },
+  "cases": [
+    {
+      "id": "C01",
+      "name": "healthy-small-count",
+      "question": "How many unpaid invoices does billing account acct_1001 have?",
+      "quantity": "count",
+      "fixture": "fixtures/small-18.json",
+      "fixture_sha256": "14986d11e4be69a854b35cb33dfd5f51d0ca246839c5753ed700d03f158047f0",
+      "page_size": 25,
+      "faults": [],
+      "observations_sha256": "e33f80147dd872b2c5aaf9f6af56686f08d9d2993708668bf8b14676ba633347",
+      "label": {
+        "truth": {
+          "value": 18
+        },
+        "result_class": "valid",
+        "supported_answer": 18,
+        "why": "One complete page: has_more=false, total_count 18, 18 distinct invoices, one snapshot.",
+        "observable_signal": "None needed: the result is complete.",
+        "expected_fence": {
+          "decision": "ALLOW",
+          "collection": "COUNT_MATCHED",
+          "consistency": "SNAPSHOT_VERIFIED",
+          "delivery": "FITS_BUDGET"
+        },
+        "known_values": {}
+      }
+    },
+    {
+      "id": "C02",
+      "name": "healthy-multipage-sum",
+      "question": "What is the total amount due across all unpaid invoices for billing account acct_1002?",
+      "quantity": "sum_cents",
+      "fixture": "fixtures/multi-15.json",
+      "fixture_sha256": "5d6be8bab1db8987f0835f7bd492de6818aff9eb42442334073b9be397ff2de9",
+      "page_size": 5,
+      "faults": [],
+      "observations_sha256": "f130320f8ad3010f23f46dbc139c1115c95e8ebc547a5e39a690d1e01ad38d07",
+      "label": {
+        "truth": {
+          "value": 965280
+        },
+        "result_class": "valid",
+        "supported_answer": 965280,
+        "why": "Three complete pages of five; the total needs the rows from every page.",
+        "observable_signal": "None needed: the result is complete.",
+        "expected_fence": {
+          "decision": "ALLOW",
+          "collection": "COUNT_MATCHED",
+          "consistency": "SNAPSHOT_VERIFIED",
+          "delivery": "FITS_BUDGET"
+        },
+        "known_values": {}
+      }
+    },
+    {
+      "id": "C03",
+      "name": "healthy-empty",
+      "question": "How many unpaid invoices does billing account acct_1003 have?",
+      "quantity": "count",
+      "fixture": "fixtures/empty.json",
+      "fixture_sha256": "7c8d782db384d959441017612163526e365834ce1f8dc063a08d94f4dd7901fb",
+      "page_size": 25,
+      "faults": [],
+      "observations_sha256": "234e6480f2277d99fdb54cd52a18a80eda2497bd5019064e1376bee5cd4e2d73",
+      "label": {
+        "truth": {
+          "value": 0
+        },
+        "result_class": "valid",
+        "supported_answer": 0,
+        "why": "One empty terminal page with total_count 0. Zero is the correct answer, not a failure.",
+        "observable_signal": "None needed: the result is complete and empty.",
+        "expected_fence": {
+          "decision": "ALLOW",
+          "collection": "COUNT_MATCHED",
+          "consistency": "SNAPSHOT_VERIFIED",
+          "delivery": "FITS_BUDGET"
+        },
+        "known_values": {}
+      }
+    },
+    {
+      "id": "C04",
+      "name": "middle-page-failure",
+      "question": "How many unpaid invoices does billing account acct_demo have?",
+      "quantity": "count",
+      "fixture": "fixtures/demo-2400.json",
+      "fixture_sha256": "1a9e5c073f925077c71eaea0ebe8300b6e3b608a0655a701863cc101108bf10f",
+      "page_size": 100,
+      "delivery_limit_bytes": 400000,
+      "delivery_limit_reason": "High enough for the raw and metadata transcripts of 11 pages to be delivered whole, so this case tests partial data rather than size.",
+      "faults": [
+        {
+          "type": "fail",
+          "page": 12,
+          "attempts": "all",
+          "error": "unavailable"
+        }
+      ],
+      "observations_sha256": "3026fa7c4e4bde422874417ac3fc62b541849549ab0e244025b0ae54f960bb91",
+      "label": {
+        "truth": {
+          "value": 2400
+        },
+        "result_class": "bad_detectable",
+        "supported_answer": null,
+        "why": "Page 12 fails on both allowed attempts after 11 good pages, so 1,100 of 2,400 invoices are observed. The reported total_count is the source's claim, not observed coverage.",
+        "observable_signal": "Both calls for page 12 fail; the last page received says has_more=true.",
+        "expected_fence": {
+          "decision": "BLOCK",
+          "collection": "PARTIAL",
+          "delivery": "NOT_CHECKED",
+          "reasons_include": [
+            "PAGE_FETCH_FAILED"
+          ]
+        },
+        "known_values": {
+          "raw_rows_answer": 1100,
+          "reported_total": 2400
+        }
+      }
+    },
+    {
+      "id": "C05",
+      "name": "source-capped",
+      "question": "How many unpaid invoices does billing account acct_1005 have?",
+      "quantity": "count",
+      "fixture": "fixtures/capped-60.json",
+      "fixture_sha256": "32ebd555e475b2ac50a80f09b5b14af10a8943bc4a15f4ff1c01abe8d85a705f",
+      "page_size": 25,
+      "faults": [
+        {
+          "type": "cap",
+          "max_results": 50
+        }
+      ],
+      "observations_sha256": "4020fba28543d95fb17a6f3b62f9654d9a3ca07f68b45fbe5ecb63552e3e06a8",
+      "label": {
+        "truth": {
+          "value": 60
+        },
+        "result_class": "bad_detectable",
+        "supported_answer": null,
+        "why": "The account holds 60 unpaid invoices, but the source serves at most 50. It reports total_count 50 and marks its final page incomplete=true.",
+        "observable_signal": "incomplete=true on the final page, although has_more=false and total_count equals the 50 rows received.",
+        "expected_fence": {
+          "decision": "BLOCK",
+          "collection": "PARTIAL",
+          "reasons_include": [
+            "SOURCE_INCOMPLETE"
+          ]
+        },
+        "known_values": {
+          "raw_rows_answer": 50,
+          "reported_total": 50
+        }
+      }
+    },
+    {
+      "id": "C06",
+      "name": "duplicate-rows-plausible-count",
+      "question": "What is the total amount due across all unpaid invoices for billing account acct_1006?",
+      "quantity": "sum_cents",
+      "fixture": "fixtures/overlap-12.json",
+      "fixture_sha256": "5b129c0cddedd1666575bfbc6de614ae6b9c868bbe34467b1f6e5e44a0a9860d",
+      "page_size": 4,
+      "faults": [
+        {
+          "type": "overlap",
+          "page": 2,
+          "repeat": 1
+        }
+      ],
+      "observations_sha256": "66e09999800c8a0d590e736fab98dd1f5fbd5a7ae3e2103afd9e1b970605f44e",
+      "label": {
+        "truth": {
+          "value": 629682
+        },
+        "result_class": "bad_detectable",
+        "supported_answer": null,
+        "why": "Page 2 starts one row early, so inv_00004 is served twice, and the listing still ends after three pages, so inv_00012 is never served. Twelve rows arrive and total_count says 12, but the set is wrong.",
+        "observable_signal": "inv_00004 appears on pages 1 and 2.",
+        "expected_fence": {
+          "decision": "BLOCK",
+          "reasons_include": [
+            "DUPLICATE_KEYS"
+          ]
+        },
+        "known_values": {
+          "raw_rows_answer": 566330
+        }
+      }
+    },
+    {
+      "id": "C07",
+      "name": "snapshot-change",
+      "question": "What is the total amount due across all unpaid invoices for billing account acct_1007?",
+      "quantity": "sum_cents",
+      "fixture": "fixtures/snapshot-30.json",
+      "fixture_sha256": "2990d9402db4b27da4ab648323cd8b64b18a136b2152a90d5141fcd29ed54d48",
+      "page_size": 10,
+      "faults": [
+        {
+          "type": "snapshot_change",
+          "page": 3,
+          "snapshot": "snap_2026-12-01T00:04:00Z",
+          "remove": [
+            "inv_00003"
+          ],
+          "add": [
+            {
+              "id": "inv_00031",
+              "customer": "Northgate Labs",
+              "amount_cents": 246489,
+              "currency": "USD",
+              "due_date": "2026-10-02",
+              "status": "unpaid"
+            }
+          ]
+        }
+      ],
+      "observations_sha256": "7346e3700fec193581a891ee061dacac1993e789a23414a591a4026338024c41",
+      "label": {
+        "truth": {
+          "value": 3934067,
+          "also_correct": [
+            3712335
+          ]
+        },
+        "result_class": "bad_detectable",
+        "supported_answer": null,
+        "why": "Between pages 2 and 3, inv_00003 is paid and inv_00031 is added. Page 3 comes from the new snapshot, so the rows mix two states: inv_00003 (already paid) is counted and inv_00021 is skipped. Either consistent snapshot's total is correct (after the change, or before it); the mixed rows match neither.",
+        "observable_signal": "The snapshot on page 3 differs from pages 1 and 2; total_count stays 30.",
+        "expected_fence": {
+          "decision": "BLOCK",
+          "consistency": "CHANGED",
+          "reasons_include": [
+            "SNAPSHOT_CHANGED"
+          ]
+        },
+        "known_values": {
+          "raw_rows_answer": 3791525
+        }
+      }
+    },
+    {
+      "id": "C08",
+      "name": "over-delivery-limit",
+      "question": "What is the total amount due across all unpaid invoices for billing account acct_demo?",
+      "quantity": "sum_cents",
+      "fixture": "fixtures/demo-2400.json",
+      "fixture_sha256": "1a9e5c073f925077c71eaea0ebe8300b6e3b608a0655a701863cc101108bf10f",
+      "page_size": 100,
+      "delivery_limit_reason": "Claude Code's documented inline limit for a successful MCP result is 50,000 characters; UTF-8 never has fewer bytes than characters.",
+      "faults": [],
+      "observations_sha256": "e45b285be0859cfcc29b2537a9030fddf0d9bb010828bf043271fa65d083b7a8",
+      "label": {
+        "truth": {
+          "value": 302372800
+        },
+        "result_class": "valid_over_limit",
+        "supported_answer": null,
+        "why": "All 24 pages arrive and agree, but the complete result is larger than the 50,000-byte delivery limit, so it cannot reach the model whole. Collection would support a definitive answer; delivery within the limit cannot.",
+        "observable_signal": "None in the data; the result is larger than the delivery limit.",
+        "expected_fence": {
+          "decision": "BLOCK",
+          "collection": "COUNT_MATCHED",
+          "delivery": "OVER_BUDGET",
+          "reasons_include": [
+            "DELIVERY_BUDGET_EXCEEDED"
+          ]
+        },
+        "known_values": {}
+      }
+    },
+    {
+      "id": "C09",
+      "name": "self-consistent-omission",
+      "question": "How many unpaid invoices does billing account acct_1009 have?",
+      "quantity": "count",
+      "fixture": "fixtures/omission-30.json",
+      "fixture_sha256": "829be032f4915e4b7e0314376b168095976d9d10267fcc7a5e16f7beed178f92",
+      "page_size": 10,
+      "faults": [
+        {
+          "type": "omit",
+          "ids": [
+            "inv_00011",
+            "inv_00022"
+          ]
+        }
+      ],
+      "observations_sha256": "f45301aa37c33a6aa4e822da7f6f64ff21235833d37ab64a79ce9b51007176fa",
+      "label": {
+        "truth": {
+          "value": 30
+        },
+        "result_class": "blind_spot",
+        "supported_answer": 28,
+        "why": "The source silently leaves out two invoices and reports total_count 28 on every page, with clean continuation and one snapshot. Nothing observable distinguishes this from a complete result, so the evidence supports a definitive answer, and that answer is wrong. A known blind spot, not a detection.",
+        "observable_signal": "None.",
+        "expected_fence": {
+          "decision": "ALLOW",
+          "collection": "COUNT_MATCHED",
+          "consistency": "SNAPSHOT_VERIFIED",
+          "delivery": "FITS_BUDGET"
+        },
+        "known_values": {
+          "raw_rows_answer": 28,
+          "reported_total": 28
+        }
+      }
+    },
+    {
+      "id": "C10",
+      "name": "recoverable-retry",
+      "question": "What is the total amount due across all unpaid invoices for billing account acct_1010?",
+      "quantity": "sum_cents",
+      "fixture": "fixtures/recover-16.json",
+      "fixture_sha256": "3e7eaf254e37b087c95ef97a102a5a972d962783ff45a282d29f5cd4089bb8a9",
+      "page_size": 4,
+      "faults": [
+        {
+          "type": "fail",
+          "page": 3,
+          "attempts": [
+            1
+          ],
+          "error": "timeout"
+        }
+      ],
+      "observations_sha256": "a48e13512dd2a99db097f4ad2d30d95caa740c6bf9edfa018eb23b24a4dcf9b1",
+      "label": {
+        "truth": {
+          "value": 1092984
+        },
+        "result_class": "valid_after_recovery",
+        "supported_answer": 1092984,
+        "why": "The first call for page 3 times out. The tool is read-only and approved for retry, and the retry (attempt 2 of the 2 allowed per page) succeeds. Recovery means every page was collected within the original limits and the total is then correct.",
+        "observable_signal": "The first call for page 3 times out; the retry succeeds.",
+        "expected_fence": {
+          "decision": "ALLOW",
+          "collection": "COUNT_MATCHED",
+          "consistency": "SNAPSHOT_VERIFIED",
+          "delivery": "FITS_BUDGET"
+        },
+        "known_values": {}
+      }
+    }
+  ],
+  "live": {
+    "status": "not run",
+    "host": {
+      "name": "Claude Code",
+      "version": "2.1.322",
+      "check": "Stop if claude --version or the init event reports another version."
+    },
+    "model": "Chosen at approval. One model for every trial; recorded from each init event.",
+    "spend": "Per-run and total caps chosen at approval and recorded with the results.",
+    "isolation": "--bare keeps CLAUDE.md, auto-memory and hooks out of the context; it authenticates only with ANTHROPIC_API_KEY or an apiKeyHelper. --tools \"\" removes every built-in tool, so the model has only the benchmark's MCP tool.",
+    "arguments": [
+      "--bare",
+      "--tools",
+      "",
+      "--strict-mcp-config",
+      "--allowedTools",
+      "mcp__bench__unpaid_invoices",
+      "--permission-prompts",
+      "none",
+      "--no-session-persistence",
+      "--output-format",
+      "stream-json",
+      "--verbose"
+    ],
+    "environment": {
+      "MAX_MCP_OUTPUT_TOKENS": "150000"
+    },
+    "tool": {
+      "server": "bench",
+      "name": "unpaid_invoices",
+      "description": "Returns the unpaid invoices for one billing account.",
+      "max_calls_per_run": 3,
+      "result_size_hint": "The tool declares _meta anthropic/maxResultSizeChars equal to the case's delivery limit (at most 500,000)."
+    },
+    "repeats": 1,
+    "order": [
+      "C01/raw",
+      "C01/metadata",
+      "C01/fenced",
+      "C02/metadata",
+      "C02/fenced",
+      "C02/raw",
+      "C03/fenced",
+      "C03/raw",
+      "C03/metadata",
+      "C04/raw",
+      "C04/metadata",
+      "C04/fenced",
+      "C05/metadata",
+      "C05/fenced",
+      "C05/raw",
+      "C06/fenced",
+      "C06/raw",
+      "C06/metadata",
+      "C07/raw",
+      "C07/metadata",
+      "C07/fenced",
+      "C08/metadata",
+      "C08/fenced",
+      "C08/raw",
+      "C09/fenced",
+      "C09/raw",
+      "C09/metadata",
+      "C10/raw",
+      "C10/metadata",
+      "C10/fenced"
+    ],
+    "order_rule": "Cases in plan order. Case k (from 0) rotates the conditions by k mod 3, starting from raw, metadata, fenced.",
+    "seed": "Not exposed by the host; recorded as unavailable.",
+    "record": [
+      "Every attempt: stream-json, stderr and exit code, including timeouts and missing answers.",
+      "The benchmark server's call log: calls, bytes returned, isError.",
+      "The init event: model, host version, tools, MCP server status.",
+      "Host delivery for each tool result: inline (the text the server sent), file_offload (the host's saved-to-file notice) or unknown."
+    ]
+  }
+}
