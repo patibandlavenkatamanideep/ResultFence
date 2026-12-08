@@ -152,14 +152,19 @@ def build_trial_server(plan: Plan, case_id: str, condition: str, calls_log: Path
         if params.name != tool.name:
             raise MCPError(code=INVALID_PARAMS, message="Unknown tool")
         state["calls"] += 1
-        account = (params.arguments or {}).get("account")
+        arguments = params.arguments or {}
+        account = arguments.get("account")
         if state["calls"] > max_calls:
             text, is_error, outcome = f"call limit reached: at most {max_calls} calls in one run", True, "call_limit"
         elif account != case.account:
             text, is_error, outcome = "unknown billing account", True, "unknown_account"
         else:
             text, is_error, outcome = result.text, result.is_error, "served"
+        # The arguments as the model sent them, and their digest over canonical JSON (sorted keys, no
+        # whitespace), the convention EvalSeal's agent artifacts use for input_sha256.
+        canonical_args = json.dumps(arguments, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
         entry = {"call": state["calls"], "case": case_id, "condition": condition, "outcome": outcome,
+                 "arguments": arguments, "input_sha256": hashlib.sha256(canonical_args.encode("utf-8")).hexdigest(),
                  "bytes": len(text.encode("utf-8")), "is_error": is_error,
                  "sha256": hashlib.sha256(text.encode("utf-8")).hexdigest()}
         async with await anyio.open_file(calls_log, "a", encoding="utf-8") as fh:

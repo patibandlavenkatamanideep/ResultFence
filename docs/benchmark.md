@@ -202,6 +202,33 @@ Before the 30 trials, one Claude Code smoke run should use the installed wheel r
 
 The smoke run calls a model, so it needs the same approval.
 
+## RDAB and EvalSeal: checked, not used yet
+
+PROJECT.md says to use RDAB and EvalSeal if they fit the actual interfaces. On 2026-12-08 I checked them against EvalSeal 2.2.0 (the PyPI release, which matches GitHub `main` at `573c653`) and RealDataAgentBench `main` (`039fb50`).
+
+### EvalSeal
+
+**What fits: its agent artifacts.** The benchmark already has what EvalSeal's `tool_acl` and `tool_responses` files describe: the tool definition and a digest of every response. The live call log now also records each call's arguments and their SHA-256 over canonical JSON (sorted keys, no whitespace), which is EvalSeal's `input_sha256`.
+
+**What does not fit**, tested against EvalSeal 2.2.0:
+- **Custom scorers are refused.** A receipt's scorer must be of kind `exact`, `regex`, `llm_judge` or `answer_match`, and a scorer of any other kind fails validation. Declaring this benchmark's grader as one of those would misstate the receipt.
+- **`answer_match` misreads abstentions.** It takes the last number in a reply that has no explicit answer marker. On two hand-written C04 replies ending `ANSWER: UNKNOWN`, it extracted `12` and `2,400` and scored both as wrong. This benchmark's grader scores them as appropriate abstentions, the outcome the benchmark exists to measure. On healthy answers (C01 `18`, C02 `$9,652.80`) the two agree.
+- **Imports aren't built.** Importing results produced elsewhere, such as Claude Code replies graded here, is on EvalSeal's roadmap (v2.3).
+
+**What would make it fit:** a change in EvalSeal itself. Either:
+- the v2.3 importer for results graded elsewhere, or
+- a scorer kind for a declared external grader, with its grader version and plan digest sealed.
+
+Each condition's live replies could then become one EvalSeal run. All three runs would share an evaluator fingerprint, so `evalseal diff` could pair raw against fenced case by case, with the tool files bound to the receipt.
+
+### RDAB
+
+**It does not fit.** RDAB's tasks give the agent a complete in-memory dataframe through `run_code`, `get_dataframe_info` and `get_column_stats`, and RDAB runs its own provider loop. It has no paginated tool and no injected page faults. Its correctness score has no case where "UNKNOWN" is the right answer. Using it here would mean changing RDAB: a paginated data tool, fault schedules and an abstention-aware correctness score.
+
+### Until then
+
+The benchmark keeps its own raw traces and its own reproducible runner, as PROJECT.md asks when signing is deferred. The traces are the stream-json, the call logs, the offline tool results and the replay bundles.
+
 ## Changing the plan
 
 `plan.lock.json` pins the plan's sha256. The plan pins each fixture's digest and each case's recorded observations, and every label is checked against its fixture's data when the plan loads. The runner refuses the plan if any of these changed, and `freeze` refuses to overwrite an existing lock.

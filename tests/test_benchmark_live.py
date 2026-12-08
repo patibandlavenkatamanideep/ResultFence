@@ -7,6 +7,7 @@ by hand. These replies are test inputs, not model results.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import shutil
@@ -330,5 +331,9 @@ def test_the_trial_server_enforces_the_account_and_call_limit(tmp_path, plan):
     assert [text_of(r)[:24] for r in results[:1]] == ["unknown billing account"]
     assert [r.is_error for r in results] == [True, False, False, True]
     assert text_of(results[3]).startswith("call limit reached: at most 3 calls")
-    outcomes = [json.loads(line)["outcome"] for line in log.read_text().splitlines()]
-    assert outcomes == ["unknown_account", "served", "served", "call_limit"]
+    entries = [json.loads(line) for line in log.read_text().splitlines()]
+    assert [e["outcome"] for e in entries] == ["unknown_account", "served", "served", "call_limit"]
+    # The log keeps what the model asked for, so a wrong account is visible, not just counted.
+    assert [e["arguments"] for e in entries] == [{"account": "acct_9999"}] + [{"account": account}] * 3
+    digest = hashlib.sha256(json.dumps({"account": "acct_9999"}, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+    assert entries[0]["input_sha256"] == digest and entries[1]["input_sha256"] != digest

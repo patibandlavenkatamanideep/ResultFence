@@ -20,6 +20,12 @@ Nothing is released yet. Version numbers follow the package version in `pyprojec
     - It agreed with all 10 labels.
     - Delivery is simulated, and no answers were measured.
 - **Live comparison, prepared and not run.** `run_benchmark.py live-plan` writes prompts that are identical across conditions, one MCP config per trial, a fixed rotated trial order, and a run script. The script is not executable and refuses to start without approval, a model, per-run and total spend caps, an API key and Claude Code 2.1.322. `serve`, `collect-live`, `grade` and `live-spent` cover the trial server, stream-json collection, deterministic grading and spend tracking. No model has been called.
+- **RDAB and EvalSeal assessed, not used.**
+  - EvalSeal 2.2.0 refuses scorer kinds other than its four built-in ones.
+  - Its `answer_match` scored two `ANSWER: UNKNOWN` replies as wrong, because it read numbers from earlier in the reply.
+  - It cannot import results graded elsewhere yet.
+  - RDAB has no paginated tool and no abstention-aware correctness score.
+  - [docs/benchmark.md](docs/benchmark.md) says what each would need. The live trial server's call log now records each call's arguments and their canonical-JSON SHA-256, which matches EvalSeal's `input_sha256` convention.
 - **CI workflow** (`.github/workflows/ci.yml`): tests with and without the MCP SDK on Python 3.10, 3.11 and 3.13, the offline benchmark run twice and compared, and the clean-wheel check. It has not yet run on GitHub.
 - **First MCP integration.** `resultfence mcp serve` fences explicitly mapped read-only tools on one upstream MCP server and serves them to a host over stdio.
   - It is built on MCP Python SDK 2.3.0, pinned through the new optional extra `resultfence[mcp]`. The core still has no runtime dependencies.
