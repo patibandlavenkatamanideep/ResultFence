@@ -7,8 +7,8 @@ Nothing is released yet. This page lists what has to be true before the first re
 | Gate | Status |
 |---|---|
 | The MCP integration is on `main` (PR #4) | Done: merged on 2026-12-08 as `327ad5a` |
-| The benchmark and this release prep are on `main` | Local branches, not pushed |
-| CI passes on GitHub (`.github/workflows/ci.yml`) | Not run on GitHub. Every job passed in Linux containers on 2026-12-10 (see below). |
+| The benchmark and this release prep are on `main` | Open as PR #5 and PR #6 (stacked on #5), not merged |
+| CI passes on GitHub (`.github/workflows/ci.yml`) | Passed on 2026-12-10 for both PRs: every job, with the same test counts as the Linux check below. Run it again on `main` after merging. |
 | A cold start from a fresh clone follows the README | Done by Claude Code on the maintainer's Mac (see below), not by a second engineer |
 | The sdist's own tests and benchmark pass outside git | Done |
 | Package metadata passes `twine check --strict` | Done |
@@ -50,7 +50,7 @@ The README's links to PROJECT.md, LICENSE and docs/benchmark.md were relative, w
 
 ## Linux check before the first CI run, 2026-12-10
 
-The workflow has not run on GitHub. Instead, each of its jobs was run on the maintainer's Mac in the official `python:3.x-slim` Linux images under Podman, as a non-root user, at commit `a22055b`. The containers were arm64, except Python 3.13, whose image was amd64 and ran under emulation. GitHub's runners are amd64.
+Before the workflow first ran on GitHub, each of its jobs was run on the maintainer's Mac in the official `python:3.x-slim` Linux images under Podman, as a non-root user, at commit `a22055b`. The containers were arm64, except Python 3.13, whose image was amd64 and ran under emulation. GitHub's runners are amd64.
 
 | Job | Result |
 |---|---|
@@ -61,7 +61,7 @@ The workflow has not run on GitHub. Instead, each of its jobs was run on the mai
 
 This found one problem, in a test. The HTTP timeout test's server thread wrote a late reply to a socket the client had already closed. On Linux this printed a `BrokenPipeError` traceback, sometimes after pytest's summary, though the test passed. The handler now expects the hangup.
 
-This check does not cover the `actions/checkout` and `actions/setup-python` steps or GitHub's runner image. Only a run on GitHub does.
+This check did not cover the `actions/checkout` and `actions/setup-python` steps or GitHub's runner image. The first runs on GitHub did, and every job passed.
 
 ## Second-engineer trial
 

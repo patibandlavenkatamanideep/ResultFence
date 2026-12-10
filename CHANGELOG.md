@@ -26,7 +26,7 @@ Nothing is released yet. Version numbers follow the package version in `pyprojec
   - It cannot import results graded elsewhere yet.
   - RDAB has no paginated tool and no abstention-aware correctness score.
   - [docs/benchmark.md](docs/benchmark.md) says what each would need. The live trial server's call log now records each call's arguments and their canonical-JSON SHA-256, which matches EvalSeal's `input_sha256` convention.
-- **CI workflow** (`.github/workflows/ci.yml`): tests with and without the MCP SDK on Python 3.10 to 3.14, the offline benchmark run twice and compared, and the clean-wheel check. It has not yet run on GitHub.
+- **CI workflow** (`.github/workflows/ci.yml`): tests with and without the MCP SDK on Python 3.10 to 3.14, the offline benchmark run twice and compared, and the clean-wheel check. Every job passed on its first GitHub runs, on 2026-12-10.
 - **Release checklist** (`docs/release.md`): the gates for 0.1.0rc1 and their status, a cold start from a fresh clone, a second-engineer trial, and the release steps. Nothing is published.
 - **First MCP integration.** `resultfence mcp serve` fences explicitly mapped read-only tools on one upstream MCP server and serves them to a host over stdio.
   - It is built on MCP Python SDK 2.3.0, pinned through the new optional extra `resultfence[mcp]`. The core still has no runtime dependencies.
