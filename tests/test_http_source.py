@@ -269,7 +269,10 @@ def test_urllib_transport_times_out_cooperatively(server):
 
     def slow(handler):
         time.sleep(1.5)
-        _send(handler, 200, b"[]")
+        try:
+            _send(handler, 200, b"[]")
+        except (BrokenPipeError, ConnectionResetError):
+            pass  # The client gave up at 0.5 s, as the test expects. Without this, Linux prints a traceback.
 
     _Handler.routes["/list"] = slow
     o, sink = fence_local(*local_target(base), limits=Limits(deadline_seconds=0.5, retry_delay_seconds=0))

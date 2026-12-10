@@ -6,7 +6,7 @@ Nothing is released yet. This page lists what has to be true before the first re
 
 | Gate | Status |
 |---|---|
-| The MCP integration is on `main` (PR #4) | Open, as a draft |
+| The MCP integration is on `main` (PR #4) | Done: merged on 2026-12-08 as `327ad5a` |
 | The benchmark and this release prep are on `main` | Local branches, not pushed |
 | CI passes on GitHub (`.github/workflows/ci.yml`) | Not run: the workflow has never run on GitHub |
 | A cold start from a fresh clone follows the README | Done by Claude Code on the maintainer's Mac (see below), not by a second engineer |
