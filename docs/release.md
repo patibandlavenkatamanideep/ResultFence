@@ -8,7 +8,7 @@ Nothing is released yet. This page lists what has to be true before the first re
 |---|---|
 | The MCP integration is on `main` (PR #4) | Done: merged on 2026-12-08 as `327ad5a` |
 | The benchmark and this release prep are on `main` | Local branches, not pushed |
-| CI passes on GitHub (`.github/workflows/ci.yml`) | Not run: the workflow has never run on GitHub |
+| CI passes on GitHub (`.github/workflows/ci.yml`) | Not run on GitHub. Every job passed in Linux containers on 2026-12-10 (see below). |
 | A cold start from a fresh clone follows the README | Done by Claude Code on the maintainer's Mac (see below), not by a second engineer |
 | The sdist's own tests and benchmark pass outside git | Done |
 | Package metadata passes `twine check --strict` | Done |
@@ -47,6 +47,21 @@ The metadata check found and fixed four problems:
 - The sdist left out CHANGELOG.md.
 
 The README's links to PROJECT.md, LICENSE and docs/benchmark.md were relative, which breaks them on PyPI. They now point at `main` on GitHub, so `docs/benchmark.md` resolves only after the benchmark is merged.
+
+## Linux check before the first CI run, 2026-12-10
+
+The workflow has not run on GitHub. Instead, each of its jobs was run on the maintainer's Mac in the official `python:3.x-slim` Linux images under Podman, as a non-root user, at commit `a22055b`. The containers were arm64, except Python 3.13, whose image was amd64 and ran under emulation. GitHub's runners are amd64.
+
+| Job | Result |
+|---|---|
+| tests, Python 3.10 to 3.14, `.[test]` | 449 passed, 7 skipped, on each version |
+| tests, Python 3.10 to 3.14, `.[test,mcp]` | 496 passed, on each version |
+| benchmark: two `--no-timings` runs, then `diff -r` | Identical (53 files). The C01 and C04 replays agree. The live plan was written and marked NOT RUN. |
+| wheel: `RESULTFENCE_WHEEL_MCP=1 scripts/check_wheel.sh python` | Passed |
+
+This found one problem, in a test. The HTTP timeout test's server thread wrote a late reply to a socket the client had already closed. On Linux this printed a `BrokenPipeError` traceback, sometimes after pytest's summary, though the test passed. The handler now expects the hangup.
+
+This check does not cover the `actions/checkout` and `actions/setup-python` steps or GitHub's runner image. Only a run on GitHub does.
 
 ## Second-engineer trial
 
