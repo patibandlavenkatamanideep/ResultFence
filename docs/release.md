@@ -7,8 +7,8 @@ Nothing is released yet. This page lists what has to be true before the first re
 | Gate | Status |
 |---|---|
 | The MCP integration is on `main` (PR #4) | Done: merged on 2026-12-08 as `327ad5a` |
-| The benchmark and this release prep are on `main` | Open as PR #5 and PR #6 (stacked on #5), not merged |
-| CI passes on GitHub (`.github/workflows/ci.yml`) | Passed on 2026-12-10 for both PRs: every job, with the same test counts as the Linux check below. Run it again on `main` after merging. |
+| The benchmark and this release prep are on `main` | Benchmark: merged as PR #5 on 2026-12-11. Release prep: PR #6 merged into the benchmark branch instead of `main`, so a follow-up PR from `release-candidate` brings it to `main`. |
+| CI passes on GitHub (`.github/workflows/ci.yml`) | Passed on 2026-12-10 for both PRs, with the same test counts as the Linux check below, and on `main` after PR #5 merged. Run it again on `main` once the release prep merges. |
 | A cold start from a fresh clone follows the README | Done by Claude Code on the maintainer's Mac (see below), not by a second engineer |
 | The sdist's own tests and benchmark pass outside git | Done |
 | Package metadata passes `twine check --strict` | Done |
