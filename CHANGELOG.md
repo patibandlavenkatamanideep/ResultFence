@@ -6,6 +6,27 @@ Nothing is released yet. Version numbers follow the package version in `pyprojec
 
 ### Added
 
+- **Benchmark pagination-v1, offline.** `scripts/run_benchmark.py` runs ten frozen synthetic cases under three matched conditions: raw, metadata and fenced. It needs no network, credentials or model. See [docs/benchmark.md](docs/benchmark.md).
+  - The cases cover three healthy results, a failed page, a capped source, duplicates behind a plausible count, a snapshot change, an over-limit result, a self-consistent omission (the blind spot) and a recoverable retry.
+  - Labels are written independently from the fixture data and checked against it. Money is in integer cents.
+  - `plan.lock.json` pins the plan's digest, and the plan pins its fixture and observation digests. A changed plan, fixture, label or simulator is refused.
+  - All conditions replay one recording of each case's upstream exchanges, with the same page, retry and delivery limits.
+  - Output is byte-identical across runs: per-trial JSONL, a Markdown report, the exact tool results, and replay bundles that `resultfence replay-decision` accepts. Stage timings are written separately.
+  - Measured offline:
+    - The fence delivered 4/4 healthy results and withheld 4/4 detectable bad ones.
+    - It refused 1/1 over-limit result before delivery.
+    - It recovered 1/1 retried page.
+    - It let the 1/1 blind spot through, as did the other two conditions.
+    - It agreed with all 10 labels.
+    - Delivery is simulated, and no answers were measured.
+- **Live comparison, prepared and not run.** `run_benchmark.py live-plan` writes prompts that are identical across conditions, one MCP config per trial, a fixed rotated trial order, and a run script. The script is not executable and refuses to start without approval, a model, per-run and total spend caps, an API key and Claude Code 2.1.322. `serve`, `collect-live`, `grade` and `live-spent` cover the trial server, stream-json collection, deterministic grading and spend tracking. No model has been called.
+- **RDAB and EvalSeal assessed, not used.**
+  - EvalSeal 2.2.0 refuses scorer kinds other than its four built-in ones.
+  - Its `answer_match` scored two `ANSWER: UNKNOWN` replies as wrong, because it read numbers from earlier in the reply.
+  - It cannot import results graded elsewhere yet.
+  - RDAB has no paginated tool and no abstention-aware correctness score.
+  - [docs/benchmark.md](docs/benchmark.md) says what each would need. The live trial server's call log now records each call's arguments and their canonical-JSON SHA-256, which matches EvalSeal's `input_sha256` convention.
+- **CI workflow** (`.github/workflows/ci.yml`): tests with and without the MCP SDK on Python 3.10, 3.11 and 3.13, the offline benchmark run twice and compared, and the clean-wheel check. It has not yet run on GitHub.
 - **First MCP integration.** `resultfence mcp serve` fences explicitly mapped read-only tools on one upstream MCP server and serves them to a host over stdio.
   - It is built on MCP Python SDK 2.3.0, pinned through the new optional extra `resultfence[mcp]`. The core still has no runtime dependencies.
   - The upstream connection is pinned to protocol revision `2025-11-25` or `2026-07-28`. Startup fails on any other.
@@ -43,6 +64,7 @@ Nothing is released yet. Version numbers follow the package version in `pyprojec
 - `FetchError` carries an optional `category`, recorded in evidence as the page's error class.
 - The cap's `SOURCE_INCOMPLETE` explanation names the cap, and its numbers are comma-formatted.
 - The demo's text renderer moved to `resultfence.report` and is shared with `resultfence github`. Demo output is unchanged.
+- The sdist includes `benchmarks/` and `docs/`. Pytest's `pythonpath` adds the repository root so the benchmark harness is importable in tests. Neither changes the wheel.
 
 ## v0.1 gate (merged in #1, not released)
 

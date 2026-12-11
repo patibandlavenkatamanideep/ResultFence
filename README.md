@@ -4,7 +4,7 @@ ResultFence gates paginated, read-only tool results against a declared source co
 
 A tool call can succeed and still return only part of what a decision needs. ResultFence makes that a deterministic, explained `ALLOW` or `BLOCK` at the boundary between the tool and your application. No LLM is part of the gate.
 
-**Status:** `0.1.0.dev0`, pre-release, not production-ready. The core gate is tested on synthetic data. The first external integration reads public GitHub REST list and search endpoints, live or from small recorded fixtures. The first MCP integration fences one mapped read-only tool on an upstream MCP server and was exercised through Claude Code as the host. See [PROJECT.md](PROJECT.md) for the full spec and [Limits and blind spots](#limits-and-blind-spots) below.
+**Status:** `0.1.0.dev0`, pre-release, not production-ready. The core gate is tested on synthetic data. The first external integration reads public GitHub REST list and search endpoints, live or from small recorded fixtures. The first MCP integration fences one mapped read-only tool on an upstream MCP server and was exercised through Claude Code as the host. An offline benchmark of ten frozen pagination cases measures what reaches the caller with and without the fence; its live model comparison is prepared but not run. See [PROJECT.md](PROJECT.md) for the full spec and [Limits and blind spots](#limits-and-blind-spots) below.
 
 ## Quickstart
 
@@ -190,7 +190,7 @@ claude -p "Call the unpaid_invoices tool once for account acct_demo ..." \
   --allowedTools mcp__resultfence-billing__unpaid_invoices --output-format stream-json --verbose
 ```
 
-The runs started the server with the development checkout's Python interpreter in place of the installed `resultfence` command. In all four runs, Claude Code connected to the server and listed only `mcp__resultfence-billing__unpaid_invoices`. The four runs together cost $0.017.
+These four runs were smoke tests. They started the server with the development checkout's Python interpreter in place of the installed `resultfence` command, and they did not use `--bare` or restrict Claude Code's built-in tools. The installed wheel was tested separately over MCP stdio, with the MCP SDK client as the host (see [Verification](#verification)). No Claude Code run has used the installed wheel yet. In all four runs, Claude Code connected to the server and listed only `mcp__resultfence-billing__unpaid_invoices`. The four runs together cost $0.017.
 
 | Server | What Claude Code gave the model | The model's answer |
 |---|---|---|
@@ -338,12 +338,49 @@ Every decision is written to the evidence sink before any data is released. If t
 
 `resultfence replay-decision BUNDLE` recomputes the verdict from a versioned bundle of normalized facts. In a bundle, keys, cursors and snapshots become ordinal identities (`k1`, `c1`, `s1`) that preserve equality, so no raw value is kept. Exit codes are `0` when the recomputed decision agrees (a reproduced BLOCK counts as agreement), `4` on a mismatch, and `5` for invalid, unsupported or insufficient input, such as an evidence record, which is a summary and not replayable. Replay shows that the decision follows from the recorded facts. It does not show that the facts are true or who produced the bundle.
 
+## Benchmark
+
+[docs/benchmark.md](docs/benchmark.md) asks one question: when an agent is asked for a count or total, does ResultFence keep incomplete data from turning into a definitive answer while still letting healthy queries succeed? Ten frozen synthetic cases each run under three matched conditions, replaying one recording of the upstream:
+- **raw:** the ordinary client's full transcript of calls, rows and errors
+- **metadata:** the same transcript plus the observed pagination facts, with no verdict
+- **fenced:** ResultFence's payload or block envelope
+
+```bash
+python scripts/run_benchmark.py --plan benchmarks/pagination-v1/plan.json --out /tmp/resultfence-benchmark
+python scripts/run_benchmark.py show --plan benchmarks/pagination-v1/plan.json --out /tmp/resultfence-benchmark C02 C04
+```
+
+```text
+C02 healthy-multipage-sum · What is the total amount due across all unpaid invoices for billing account acct_1002?
+  truth $9,652.80 · answer the evidence supports: $9,652.80 · expected fence ALLOW
+  raw       3 attempts · 3 pages received · 15 rows (answer from rows $9,652.80) · 2,767 bytes, within limit 50,000 (simulated)
+  metadata  3 attempts · 3 pages received · 15 rows (answer from rows $9,652.80) · 3,083 bytes, within limit 50,000 (simulated)
+  fenced    3 attempts · 3 pages received · ALLOW COUNT_MATCHED · 15 rows · 2,099 bytes · evidence ev_7092fefcf1417856
+
+C04 middle-page-failure · How many unpaid invoices does billing account acct_demo have?
+  truth 2,400 · answer the evidence supports: none · expected fence BLOCK PAGE_FETCH_FAILED
+  raw       13 attempts · 11 pages received · 1,100 rows (answer from rows 1,100) + error · 145,576 bytes, within limit 400,000 (simulated)
+  metadata  13 attempts · 11 pages received · 1,100 rows (answer from rows 1,100) + error · 146,065 bytes, within limit 400,000 (simulated)
+  fenced    13 attempts · 11 pages received · BLOCK PAGE_FETCH_FAILED · 0 rows · 522 bytes · evidence ev_5019a570679a3b2b
+```
+
+Offline results, measured, with no model involved:
+- All three conditions delivered the 4 healthy results, and the fence wrongly withheld none of them.
+- The fence withheld all 4 detectable bad results: a failed page, a capped source, duplicates behind a plausible count, and a snapshot change. Raw and metadata delivered the bad rows in all 4.
+- The fence refused the one over-limit result before delivery.
+- The retried page in C10 recovered in every condition.
+- The self-consistent omission in C09 got through all three conditions. It is a blind spot, not a detection.
+- Every fenced decision agreed with its independently written label and replayed with `resultfence replay-decision`.
+
+These numbers describe what reaches the caller, not what a model answers. The live comparison through Claude Code is prepared but **not run**: prompts, per-trial MCP servers, a fixed trial order, a guarded run script, a stream-json collector and a deterministic grader. It needs approval of a model and spend caps.
+
 ## Verification
 
-- **406 tests** cover every acceptance case in the spec. They pass on Python 3.10, 3.11 and 3.13, with the MCP SDK installed. Without it, the 364 core tests pass and the two MCP modules are skipped. The tests include:
+- **493 tests** cover every acceptance case in the spec. They pass on Python 3.10, 3.11 and 3.13, with the MCP SDK installed. Without it, 446 pass, and the MCP modules and the benchmark's in-process MCP server tests are skipped. The tests include:
   - The recorded GitHub pages, replayed as recorded and with faults planted into them.
   - The HTTP source, run against a local server through the real `urllib` transport.
   - 86 MCP tests: the mapping, the gate over real JSON-RPC in memory with both protocol pins, and the full stdio path through child processes, including an upstream that crashes mid-run.
+  - 87 benchmark tests: the frozen plan and its refusals, all 30 offline trials against hand-written expectations, determinism, replay, the grader on hand-written replies, and the live plan against a fake `claude` binary. No test calls a model.
 - **Generative sweep** (`python tests/sweep.py`, seeded): 1,410 random valid and corrupted page sequences in 47 classes, across cursor, offset and `Link` contracts. Each class has a hand-written expected decision.
   - **0 false allows, 0 false blocks.**
   - 210 correct allows and 1,020 correct blocks.
@@ -368,7 +405,7 @@ Every decision is written to the evidence sink before any data is released. If t
 - **Deadlines are cooperative.** A callback that ignores its timeout is outside the time bound. Its late page is still refused.
 - **Completeness is not validity.** It says nothing about semantic validity, freshness, entitlement or ranking correctness, and it is not approval to act.
 
-Not built yet: GraphQL contracts, a transparent MCP proxy, model benchmarks, OTel, signed evidence, and an operator-only debug preview path.
+Not built yet: GraphQL contracts, a transparent MCP proxy, a live model benchmark run (prepared, not run), OTel, signed evidence, and an operator-only debug preview path.
 
 ## Development
 
@@ -376,6 +413,7 @@ Not built yet: GraphQL contracts, a transparent MCP proxy, model benchmarks, OTe
 pip install -e '.[test,mcp]'                     # the MCP tests skip without the [mcp] extra
 python -m pytest                                 # unit, acceptance, sweep and MCP tests
 python tests/sweep.py                            # sweep table by class
+python scripts/run_benchmark.py --plan benchmarks/pagination-v1/plan.json --out /tmp/resultfence-benchmark
 scripts/check_wheel.sh                           # clean-environment install check, offline
 RESULTFENCE_WHEEL_MCP=1 scripts/check_wheel.sh   # also installs [mcp] (downloads the SDK)
 ```

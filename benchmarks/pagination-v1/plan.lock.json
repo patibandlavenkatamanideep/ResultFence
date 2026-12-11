@@ -1,0 +1,6 @@
+{
+  "lock_schema": "resultfence.bench-lock.v1",
+  "plan": "pagination-v1",
+  "plan_sha256": "c4b29e3e6b8ee9d25f8fa8a1e3009caaefc44f606ad5fde209b577dbbe71a8d3",
+  "frozen_at": "2026-12-07"
+}

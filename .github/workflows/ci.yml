@@ -1,0 +1,58 @@
+# Offline checks only: no secrets, no model calls, no publishing.
+name: ci
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: tests (Python ${{ matrix.python }}, ${{ matrix.extras }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.10", "3.11", "3.13"]
+        extras: ["test", "test,mcp"]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -m pip install -e ".[${{ matrix.extras }}]"
+      - run: python -m pytest
+
+  benchmark:
+    name: offline benchmark, twice
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - run: python -m pip install -e .
+      - name: run twice and compare
+        run: |
+          python scripts/run_benchmark.py --plan benchmarks/pagination-v1/plan.json --out "$RUNNER_TEMP/a" --no-timings
+          python scripts/run_benchmark.py --plan benchmarks/pagination-v1/plan.json --out "$RUNNER_TEMP/b" --no-timings
+          diff -r "$RUNNER_TEMP/a" "$RUNNER_TEMP/b"
+      - name: replay one ALLOW and one BLOCK
+        run: |
+          resultfence replay-decision "$RUNNER_TEMP/a/replay/C01-fenced.json"
+          resultfence replay-decision "$RUNNER_TEMP/a/replay/C04-fenced.json"
+      - name: live plan is written without a model
+        run: python scripts/run_benchmark.py live-plan --plan benchmarks/pagination-v1/plan.json --out "$RUNNER_TEMP/live"
+
+  wheel:
+    name: clean-wheel check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      # The offline checks, then the [mcp] extra in a second fresh venv (downloads the pinned SDK).
+      - run: RESULTFENCE_WHEEL_MCP=1 scripts/check_wheel.sh python

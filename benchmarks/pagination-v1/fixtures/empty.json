@@ -1,0 +1,8 @@
+{
+ "fixture_schema": "resultfence.bench-fixture.v1",
+ "name": "empty",
+ "about": "An account with no unpaid invoices.",
+ "account": "acct_1003",
+ "snapshot": "snap_2026-12-01T00:00:00Z",
+ "invoices": []
+}
