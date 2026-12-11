@@ -269,3 +269,22 @@ def test_the_script_runs_with_the_default_subcommand(tmp_path, capsys):
     bad.write_text(bad.read_text() + " ")
     assert run_benchmark.main(["--plan", str(bad), "--out", str(tmp_path / "x")]) == 2
     assert "changed after it was frozen" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    "code,shown",
+    [
+        ({"sha": "abc", "dirty": False}, "(clean)"),
+        ({"sha": "abc", "dirty": True}, "(uncommitted changes present)"),
+        ({"sha": "unknown", "dirty": None}, "(not a git checkout, so the tree state is unknown)"),
+    ],
+)
+def test_the_report_claims_a_clean_tree_only_when_git_said_so(plan, run, code, shown):
+    from benchmarks.harness.runner import console_summary, render_report
+
+    out, trials = run
+    rows = [{**t, "code": code} for t in trials.values()]
+    report = render_report(plan, code, rows)
+    assert f"- Code: `{code['sha']}` {shown};" in report
+    console = console_summary(plan, rows, out).splitlines()[0]
+    assert console.endswith(f"code {code['sha']}") if code["dirty"] is False else console.endswith(shown)

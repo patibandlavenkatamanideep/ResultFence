@@ -1,5 +1,5 @@
 [build-system]
-requires = ["hatchling>=1.21"]
+requires = ["hatchling>=1.27"]  # 1.27: SPDX license expressions (PEP 639)
 build-backend = "hatchling.build"
 
 [project]
@@ -8,14 +8,31 @@ version = "0.1.0.dev0"
 description = "Deterministic gate for paginated, read-only tool results: release a result set only with evidence that it is complete under a declared contract."
 readme = "README.md"
 requires-python = ">=3.10"
-license = { file = "LICENSE" }
+license = "MIT"
+license-files = ["LICENSE"]
 authors = [{ name = "Venkata Manideep Patibandla" }]
 dependencies = []
+keywords = ["pagination", "mcp", "agents", "tool results", "completeness", "evidence"]
+# Python versions listed are the ones the full test suite passes on.
 classifiers = [
-    "Programming Language :: Python :: 3",
-    "License :: OSI Approved :: MIT License",
     "Development Status :: 2 - Pre-Alpha",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Software Development :: Libraries",
+    "Typing :: Typed",
 ]
+
+[project.urls]
+Homepage = "https://github.com/patibandlavenkatamanideep/ResultFence"
+Repository = "https://github.com/patibandlavenkatamanideep/ResultFence"
+Changelog = "https://github.com/patibandlavenkatamanideep/ResultFence/blob/main/CHANGELOG.md"
+Issues = "https://github.com/patibandlavenkatamanideep/ResultFence/issues"
 
 [project.optional-dependencies]
 test = ["pytest>=7"]
@@ -29,7 +46,7 @@ resultfence = "resultfence.cli:main"
 packages = ["src/resultfence"]
 
 [tool.hatch.build.targets.sdist]
-include = ["src/resultfence", "tests", "scripts", "benchmarks", "docs", "README.md", "PROJECT.md", "LICENSE"]
+include = ["src/resultfence", "tests", "scripts", "benchmarks", "docs", "README.md", "PROJECT.md", "CHANGELOG.md", "LICENSE"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

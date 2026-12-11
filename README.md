@@ -4,7 +4,7 @@ ResultFence gates paginated, read-only tool results against a declared source co
 
 A tool call can succeed and still return only part of what a decision needs. ResultFence makes that a deterministic, explained `ALLOW` or `BLOCK` at the boundary between the tool and your application. No LLM is part of the gate.
 
-**Status:** `0.1.0.dev0`, pre-release, not production-ready. The core gate is tested on synthetic data. The first external integration reads public GitHub REST list and search endpoints, live or from small recorded fixtures. The first MCP integration fences one mapped read-only tool on an upstream MCP server and was exercised through Claude Code as the host. An offline benchmark of ten frozen pagination cases measures what reaches the caller with and without the fence; its live model comparison is prepared but not run. See [PROJECT.md](PROJECT.md) for the full spec and [Limits and blind spots](#limits-and-blind-spots) below.
+**Status:** `0.1.0.dev0`, pre-release, not production-ready. The core gate is tested on synthetic data. The first external integration reads public GitHub REST list and search endpoints, live or from small recorded fixtures. The first MCP integration fences one mapped read-only tool on an upstream MCP server and was exercised through Claude Code as the host. An offline benchmark of ten frozen pagination cases measures what reaches the caller with and without the fence; its live model comparison is prepared but not run. See [PROJECT.md](https://github.com/patibandlavenkatamanideep/ResultFence/blob/main/PROJECT.md) for the full spec and [Limits and blind spots](#limits-and-blind-spots) below.
 
 ## Quickstart
 
@@ -340,7 +340,7 @@ Every decision is written to the evidence sink before any data is released. If t
 
 ## Benchmark
 
-[docs/benchmark.md](docs/benchmark.md) asks one question: when an agent is asked for a count or total, does ResultFence keep incomplete data from turning into a definitive answer while still letting healthy queries succeed? Ten frozen synthetic cases each run under three matched conditions, replaying one recording of the upstream:
+[docs/benchmark.md](https://github.com/patibandlavenkatamanideep/ResultFence/blob/main/docs/benchmark.md) asks one question: when an agent is asked for a count or total, does ResultFence keep incomplete data from turning into a definitive answer while still letting healthy queries succeed? Ten frozen synthetic cases each run under three matched conditions, replaying one recording of the upstream:
 - **raw:** the ordinary client's full transcript of calls, rows and errors
 - **metadata:** the same transcript plus the observed pagination facts, with no verdict
 - **fenced:** ResultFence's payload or block envelope
@@ -376,16 +376,16 @@ These numbers describe what reaches the caller, not what a model answers. The li
 
 ## Verification
 
-- **493 tests** cover every acceptance case in the spec. They pass on Python 3.10, 3.11 and 3.13, with the MCP SDK installed. Without it, 446 pass, and the MCP modules and the benchmark's in-process MCP server tests are skipped. The tests include:
+- **496 tests** cover every acceptance case in the spec. They pass on Python 3.10 through 3.14, with the MCP SDK installed. Without it, 449 pass, and the MCP modules and the benchmark's in-process MCP server tests are skipped. The tests include:
   - The recorded GitHub pages, replayed as recorded and with faults planted into them.
   - The HTTP source, run against a local server through the real `urllib` transport.
   - 86 MCP tests: the mapping, the gate over real JSON-RPC in memory with both protocol pins, and the full stdio path through child processes, including an upstream that crashes mid-run.
-  - 87 benchmark tests: the frozen plan and its refusals, all 30 offline trials against hand-written expectations, determinism, replay, the grader on hand-written replies, and the live plan against a fake `claude` binary. No test calls a model.
+  - 90 benchmark tests: the frozen plan and its refusals, all 30 offline trials against hand-written expectations, determinism, replay, the grader on hand-written replies, and the live plan against a fake `claude` binary. No test calls a model.
 - **Generative sweep** (`python tests/sweep.py`, seeded): 1,410 random valid and corrupted page sequences in 47 classes, across cursor, offset and `Link` contracts. Each class has a hand-written expected decision.
   - **0 false allows, 0 false blocks.**
   - 210 correct allows and 1,020 correct blocks.
   - **180 blind spots**, counted as such and not as passes. These are the self-consistent faults below, where an ALLOW is correct under the contract but wrong against ground truth.
-- **Clean-wheel check** (`scripts/check_wheel.sh [python]`): builds the wheel and installs it into a fresh venv outside the repo. From there, with no network, it runs every demo scenario, the three packaged GitHub fixtures and the replay checks. It also checks that `resultfence mcp` without the SDK prints the install hint. Passes on Python 3.11 and 3.14. With `RESULTFENCE_WHEEL_MCP=1`, it also installs the wheel with its `[mcp]` extra into a second fresh venv, which downloads the pinned SDK, and runs the MCP demo from there. That step passed on Python 3.11.
+- **Clean-wheel check** (`scripts/check_wheel.sh [python]`): builds the wheel and installs it into a fresh venv outside the repo. From there, with no network, it runs every demo scenario, the three packaged GitHub fixtures and the replay checks. It also checks that `resultfence mcp` without the SDK prints the install hint. Passes on Python 3.10 (with pip 23.0.1 and no `uv`), 3.11 and 3.14. With `RESULTFENCE_WHEEL_MCP=1`, it also installs the wheel with its `[mcp]` extra into a second fresh venv, which downloads the pinned SDK, and runs the MCP demo from there. That step passed on Python 3.11.
 
 ## Limits and blind spots
 
@@ -418,6 +418,8 @@ scripts/check_wheel.sh                           # clean-environment install che
 RESULTFENCE_WHEEL_MCP=1 scripts/check_wheel.sh   # also installs [mcp] (downloads the SDK)
 ```
 
+Before a release, work through the gates in [docs/release.md](https://github.com/patibandlavenkatamanideep/ResultFence/blob/main/docs/release.md).
+
 ## License
 
-MIT. See [LICENSE](LICENSE).
+MIT. See [LICENSE](https://github.com/patibandlavenkatamanideep/ResultFence/blob/main/LICENSE).

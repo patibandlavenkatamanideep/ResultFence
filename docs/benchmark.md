@@ -149,7 +149,7 @@ This writes a plan and calls no model. It contains:
 - `run-order.json`: the 30 trials in a fixed order. Cases run in plan order. Case k (counting from 0) rotates the condition order by k mod 3, so each condition runs first, second and third equally often.
 - `run_live.sh`: marked NOT RUN and not executable. It exits unless `RESULTFENCE_LIVE_APPROVED=1`, `RF_MODEL`, `RF_RUN_BUDGET_USD`, `RF_TOTAL_BUDGET_USD` and `ANTHROPIC_API_KEY` are all set and `claude --version` is the pinned version. Before each trial it stops if the money already spent plus one per-run cap could exceed the total cap.
 
-Each trial's MCP server (`run_benchmark.py serve`) exposes one read-only tool, `unpaid_invoices(account)`. It returns exactly the offline tool result for that case and condition, and the tests check that the bytes match. It answers an unknown account with an error, refuses calls after the third, and logs every call with its byte count and digest.
+Each trial's MCP server (`run_benchmark.py serve`) exposes one read-only tool, `unpaid_invoices(account)`. It returns exactly the offline tool result for that case and condition, and the tests check that the bytes match. It answers an unknown account with an error, refuses calls after the third, and logs every call: its arguments and their digest, and the response's byte count and digest.
 
 ### Settings, identical across conditions
 

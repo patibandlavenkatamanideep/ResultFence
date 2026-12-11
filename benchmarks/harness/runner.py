@@ -443,9 +443,17 @@ CLASS_TEXT = {
 }
 
 
+def tree_state(code: Mapping[str, Any]) -> str:
+    """How the code's working tree stood, without claiming more than git said."""
+    dirty = code.get("dirty")
+    if dirty is None:
+        return "not a git checkout, so the tree state is unknown"
+    return "uncommitted changes present" if dirty else "clean"
+
+
 def render_report(plan: Plan, code: Mapping[str, Any], trials: list[dict[str, Any]]) -> str:
     by_key = {(t["case"], t["condition"]): t for t in trials}
-    state = "uncommitted changes present" if code.get("dirty") else "clean"
+    state = tree_state(code)
     lines = [
         f"# Benchmark {plan.name}: offline results",
         "",
@@ -645,7 +653,7 @@ def console_summary(plan: Plan, trials: list[dict[str, Any]], out: Path) -> str:
     code = trials[0]["code"] if trials else {}
     lines = [
         f"ResultFence benchmark {plan.name} · plan sha256 {plan.sha256[:12]} · code {str(code.get('sha'))[:12]}"
-        + (" (uncommitted changes)" if code.get("dirty") else ""),
+        + ("" if code.get("dirty") is False else f" ({tree_state(code)})"),
         "Offline: 10 cases x 3 conditions over recorded upstream observations. No model calls; delivery is simulated.",
         "",
         f"{'case':<34} {'raw':<28} {'metadata':<28} fenced",
