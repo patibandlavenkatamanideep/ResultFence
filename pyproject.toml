@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "resultfence"
-version = "0.1.0.dev0"
+version = "0.1.0rc1"
 description = "Deterministic gate for paginated, read-only tool results: release a result set only with evidence that it is complete under a declared contract."
 readme = "README.md"
 requires-python = ">=3.10"

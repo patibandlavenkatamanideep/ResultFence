@@ -1,6 +1,6 @@
 # Release candidate: 0.1.0rc1
 
-Nothing is released yet. This page lists what has to be true before the first release, what has been checked, and what is left to validate after it.
+This page lists what had to be true before the first release candidate, 0.1.0rc1, what was checked, how it is released, and what is left to validate after it. The published files' hashes, the uploads and the tag are recorded in the GitHub release, because a file cannot hold the hash of the package it ships in.
 
 ## Gates
 
@@ -8,7 +8,7 @@ Nothing is released yet. This page lists what has to be true before the first re
 |---|---|
 | The MCP integration is on `main` (PR #4) | Done: merged on 2026-12-08 as `327ad5a` |
 | The benchmark and the release prep are on `main` | Done. Benchmark: PR #5, merged on 2026-12-11. Release prep: PR #7, merged on 2026-12-11 as `5faa0d3`. |
-| CI passes on GitHub (`.github/workflows/ci.yml`) | Passed on `main` at `5faa0d3`: 12 of 12 jobs ([run 48793886921](https://github.com/patibandlavenkatamanideep/ResultFence/actions/runs/48793886921)). Run it again on the release commit. |
+| CI passes on GitHub (`.github/workflows/ci.yml`) | Passed on `main` at `5faa0d3`: 12 of 12 jobs ([run 48793886921](https://github.com/patibandlavenkatamanideep/ResultFence/actions/runs/48793886921)), and on the preparation PR (#8). It must pass again on the release PR and on the merged release commit. |
 | The installed wheel is qualified | Done at `5faa0d3` on 2026-12-11 (see below) |
 | A Claude Code run against the installed wheel | Passed on 2026-12-12, in one session (see below) |
 | No credential file is tracked or would be packaged | Done on 2026-12-14 (see below) |
@@ -16,6 +16,9 @@ Nothing is released yet. This page lists what has to be true before the first re
 | The sdist's own tests and benchmark pass outside git | Done on 2026-12-07 |
 | Package metadata passes `twine check --strict` | Done, and again at `5faa0d3` |
 | The name `resultfence` is free | Free on PyPI and TestPyPI on 2026-12-14 (both returned HTTP 404). Not reserved. |
+| The version is `0.1.0rc1` | Set in `pyproject.toml` and `resultfence.__version__` by the release PR |
+| The README states what this release has not been checked on | Done: a validation status section and a table of supported environments. Independent user validation is pending, the 30 live trials are not run, and Windows is not tested. |
+| Users know how to report problems | Done: a README section and GitHub issue forms for bugs and installation problems |
 | An independent user tries the Quickstart | **No longer a release gate, and not done.** On 2026-12-14 the maintainer removed it as a mandatory gate and moved it to post-release validation (see below). No independent user trial has been completed. |
 
 The live benchmark is not a release gate. Until it runs, the README and [benchmark.md](benchmark.md) must keep saying it was not run. The Claude Code smoke test below does not change that.
@@ -181,18 +184,18 @@ Runs by the maintainer or by an AI session do not count as independent. A report
 
 ## Cutting the release
 
-Do this only after the gates above are met.
+1. The release PR, from `main`:
+   - sets `version = "0.1.0rc1"` in `pyproject.toml` and `__version__` in `resultfence/__init__.py`;
+   - dates the CHANGELOG section;
+   - updates the README and this page.
 
-1. On a branch from `main`:
-   - Set `version = "0.1.0rc1"` in `pyproject.toml`.
-   - Rename CHANGELOG's "Unreleased" heading to `0.1.0rc1 (date)`.
-   - Update the README status line and this page.
-2. Wait for CI to pass on the exact release commit, then merge.
-3. From the merged commit:
-   - Build with `uv build` twice, and confirm the files are byte-identical.
-   - Record the wheel and sdist SHA-256 hashes.
-   - Run `twine check --strict dist/*` and `RESULTFENCE_WHEEL_MCP=1 scripts/check_wheel.sh`.
-   - Install the wheel into a fresh venv and run the Quickstart demos.
-4. With approval, upload those files to TestPyPI. Install from there into a fresh venv, then run the Quickstart against the installed package.
-5. With separate approval, upload the same files to PyPI, tag `v0.1.0rc1` on the merged commit, and write release notes from the CHANGELOG.
-6. Keep the README's limits: synthetic data, pre-release, not production-ready, delivery observed only where stated, the live benchmark not run, and no independent user trial.
+   CI must pass on its head commit before it merges.
+2. Build from the release PR's head commit, with the build backend pinned:
+   - Build the wheel and sdist twice, from two separate checkouts, and confirm that the files are byte-identical.
+   - Record both SHA-256 hashes.
+   - Run `twine check --strict` and `RESULTFENCE_WHEEL_MCP=1 scripts/check_wheel.sh`.
+   - Install the wheel, and separately the sdist, into fresh venvs. Run the Quickstart demos there, also without network access.
+3. After the merge, confirm that the merged commit on `main` has the same tree as the built commit and that CI passed on it. Rebuild there and confirm the hashes match.
+4. With approval, upload the two files to TestPyPI. Confirm that TestPyPI serves the same hashes, install from there into a fresh venv, and run the demos.
+5. With separate approval, upload the same two files to PyPI and repeat the checks from PyPI. Then tag `v0.1.0rc1` on the merged commit and publish the GitHub release, marked as a pre-release, with the hashes.
+6. Keep the README's limits: an experimental release candidate on synthetic data, not production-ready, delivery observed only where stated, the live benchmark not run, Windows not tested, and no independent user trial.
