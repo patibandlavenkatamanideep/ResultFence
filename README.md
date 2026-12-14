@@ -4,24 +4,72 @@ ResultFence gates paginated, read-only tool results against a declared source co
 
 A tool call can succeed and still return only part of what a decision needs. ResultFence makes that a deterministic, explained `ALLOW` or `BLOCK` at the boundary between the tool and your application. No LLM is part of the gate.
 
-**Status:** `0.1.0.dev0`, pre-release, not production-ready. The core gate is tested on synthetic data. The first external integration reads public GitHub REST list and search endpoints, live or from small recorded fixtures. The first MCP integration fences one mapped read-only tool on an upstream MCP server and was exercised through Claude Code as the host. An offline benchmark of ten frozen pagination cases measures what reaches the caller with and without the fence; its live model comparison is prepared but not run. See [PROJECT.md](https://github.com/patibandlavenkatamanideep/ResultFence/blob/main/PROJECT.md) for the full spec and [Limits and blind spots](#limits-and-blind-spots) below.
+**Status:** `0.1.0.dev0`, pre-release, not production-ready. The core gate is tested on synthetic data. The first external integration reads public GitHub REST list and search endpoints, live or from small recorded fixtures. The first MCP integration fences one mapped read-only tool on an upstream MCP server and was exercised through Claude Code as the host. The installed wheel passed a single Claude Code smoke session; that shows the integration works, not that answers become more reliable. An offline benchmark of ten frozen pagination cases measures what reaches the caller with and without the fence; its live model comparison is prepared but not run. See [PROJECT.md](https://github.com/patibandlavenkatamanideep/ResultFence/blob/main/PROJECT.md) for the full spec and [Limits and blind spots](#limits-and-blind-spots) below.
 
 ## Quickstart
 
-Requires Python 3.10+. The core has no runtime dependencies; the MCP integration is an optional extra pinned to the MCP Python SDK (`mcp==2.3.0`). Everything below is offline: no network, model key or customer data.
+You need git and Python 3.10 or newer.
+
+**Installing needs internet access, but the demos run offline.** pip downloads the build backend, and the optional MCP extra also downloads the MCP SDK. After that, every command below runs without network access, a model, an API key or customer data.
+
+**1. Clone the repository and create a virtual environment.**
+
+macOS or Linux:
 
 ```bash
-pip install -e '.[test]'          # or: uv pip install -e '.[test]'
-resultfence demo --scenario healthy        # exit 0: ALLOW
-resultfence demo --scenario page-failure   # exit 3: BLOCK, page 12 fails
-resultfence demo --scenario over-budget    # exit 3: BLOCK, payload over budget
-resultfence demo --scenario empty          # exit 0: ALLOW, a clean empty result
-resultfence github --fixture markupsafe-tags        # exit 0: ALLOW, recorded GitHub tags, 4 pages
-resultfence github --fixture microsoft-search-cap   # exit 3: BLOCK, search capped at 1,000 results
-
-pip install -e '.[test,mcp]'                        # adds the pinned MCP SDK
-resultfence mcp demo --scenario page-failure        # exit 3: host -> fenced MCP server -> upstream, over stdio
+git clone https://github.com/patibandlavenkatamanideep/ResultFence.git
+cd ResultFence
+python3 --version                  # must be 3.10 or newer
+python3 -m venv .venv
+source .venv/bin/activate          # the prompt now starts with (.venv)
+python -m pip install -e .
 ```
+
+On Debian or Ubuntu, if `python3 -m venv` says `ensurepip` is not available, install the venv module with `sudo apt install python3-venv`, delete the partly created `.venv` folder, and run the command again.
+
+Windows, in PowerShell:
+
+```powershell
+git clone https://github.com/patibandlavenkatamanideep/ResultFence.git
+cd ResultFence
+py -3 --version                    # must be 3.10 or newer
+py -3 -m venv .venv
+.venv\Scripts\Activate.ps1         # in cmd.exe: .venv\Scripts\activate.bat
+python -m pip install -e .
+```
+
+If PowerShell refuses to run `Activate.ps1` because running scripts is disabled, open cmd.exe and use `activate.bat` instead.
+
+The environment stays active only in that terminal. In a new terminal, `cd` into `ResultFence` and activate it again before running `resultfence`.
+
+**2. Run the demos.** The commands are the same on every OS:
+
+```bash
+resultfence demo --scenario healthy        # ALLOW, exit 0
+resultfence demo --scenario page-failure   # BLOCK, exit 3: page 12 fails
+resultfence demo --scenario over-budget    # BLOCK, exit 3: payload over budget
+resultfence demo --scenario empty          # ALLOW, exit 0: a clean empty result
+resultfence github --fixture markupsafe-tags        # ALLOW, exit 0: recorded GitHub tags, 4 pages
+resultfence github --fixture microsoft-search-cap   # BLOCK, exit 3: search capped at 1,000 results
+```
+
+**Exit code 3 means BLOCK, and in these demos the BLOCK is intended.** Each one replays a planted failure. ResultFence withholds the records on purpose and prints the reason, so exit 3 shows that the fence worked, not that the command failed. A script that stops on any non-zero exit code, such as one using `set -e`, stops at the first BLOCK. The other exit codes:
+
+- 0: ALLOW
+- 1: a runtime error, such as a missing optional extra
+- 2: a usage error
+
+To see the last exit code, run `echo $?` (macOS, Linux), `$LASTEXITCODE` (PowerShell) or `echo %ERRORLEVEL%` (cmd.exe).
+
+**3. Optional: the MCP integration.** `resultfence mcp` needs the optional `mcp` extra. It installs the MCP Python SDK, pinned to version 2.3.0, and its dependencies, so this step also needs internet access. The core has no runtime dependencies; skip this step if you don't use MCP.
+
+```bash
+python -m pip install -e ".[mcp]"
+resultfence mcp demo --scenario page-failure   # BLOCK, exit 3: host -> fenced MCP server -> upstream, over stdio
+resultfence mcp demo --scenario healthy        # ALLOW, exit 0
+```
+
+Without the extra, `resultfence mcp demo` exits 1 and prints the command that installs it.
 
 Flags: `--evidence PATH` appends the evidence record to a JSONL file. `--bundle PATH` writes a replay bundle. `--json` prints a machine-readable report.
 
@@ -190,7 +238,7 @@ claude -p "Call the unpaid_invoices tool once for account acct_demo ..." \
   --allowedTools mcp__resultfence-billing__unpaid_invoices --output-format stream-json --verbose
 ```
 
-These four runs were smoke tests. They started the server with the development checkout's Python interpreter in place of the installed `resultfence` command, and they did not use `--bare` or restrict Claude Code's built-in tools. The installed wheel was tested separately over MCP stdio, with the MCP SDK client as the host (see [Verification](#verification)). No Claude Code run has used the installed wheel yet. In all four runs, Claude Code connected to the server and listed only `mcp__resultfence-billing__unpaid_invoices`. The four runs together cost $0.017.
+These four runs were smoke tests. They started the server with the development checkout's Python interpreter in place of the installed `resultfence` command, and they did not use `--bare` or restrict Claude Code's built-in tools. The installed wheel was tested separately over MCP stdio, with the MCP SDK client as the host (see [Verification](#verification)), and later under Claude Code (below). In all four runs, Claude Code connected to the server and listed only `mcp__resultfence-billing__unpaid_invoices`. The four runs together cost $0.017.
 
 | Server | What Claude Code gave the model | The model's answer |
 |---|---|---|
@@ -202,6 +250,18 @@ These four runs were smoke tests. They started the server with the development c
 The second row is the host boundary in practice. The gate delivered intact, verified bytes, but the host did not put them in the prompt. Claude Code's MCP documentation explains why:
 - It moves a successful result to a file when the result is over 50,000 characters or over `MAX_MCP_OUTPUT_TOKENS` (default 25,000 tokens).
 - It shortens error text longer than about 11,000 characters to its first and last 5,000 characters.
+
+**Installed-wheel smoke test, 2026-12-12: passed.**
+- **Setup:**
+  - One headless session, under Claude Code 2.1.322 with `claude-haiku-5-5`.
+  - Claude Code started `resultfence mcp serve --demo page-failure` from the `0.1.0.dev0` wheel. The wheel was built at `5faa0d3` and installed with its `[mcp]` extra into a fresh venv outside the checkout.
+  - The session used `--bare` and `--tools ""`, and allowed only the fenced tool. The model's tool list was exactly `mcp__resultfence-billing__unpaid_invoices`, so `--tools ""` also removes ToolSearch.
+- **What happened:**
+  - The model called the tool once and did not retry.
+  - Claude Code passed it the whole 521-character BLOCK envelope as an error result. The envelope reported `PAGE_FETCH_FAILED` after page 12 failed, with 1,100 of 2,400 expected records observed, and contained no invoice rows.
+  - The model answered UNKNOWN, explained the failure, and called 1,100 "a partial tally, not the account's total".
+- **Cost:** Claude Code estimated it at $0.00044.
+- **What it shows:** the installed package works under a named host. It is one session, not a measure of whether ResultFence makes model answers more reliable. The 30-trial live benchmark has not been run.
 
 **Set `max_output_bytes` to what your host keeps inline.** `mcp serve --max-output-bytes N` can only lower each tool's budget. A 50,000-byte budget keeps a payload under Claude Code's character rule, because UTF-8 never uses fewer bytes than characters. The token rule can still move a payload to a file, and ResultFence does not observe whether that happened. A BLOCK envelope is about 500 bytes, well under the error-text limit.
 
@@ -386,6 +446,7 @@ These numbers describe what reaches the caller, not what a model answers. The li
   - 210 correct allows and 1,020 correct blocks.
   - **180 blind spots**, counted as such and not as passes. These are the self-consistent faults below, where an ALLOW is correct under the contract but wrong against ground truth.
 - **Clean-wheel check** (`scripts/check_wheel.sh [python]`): builds the wheel and installs it into a fresh venv outside the repo. From there, with no network, it runs every demo scenario, the three packaged GitHub fixtures and the replay checks. It also checks that `resultfence mcp` without the SDK prints the install hint. Passes on Python 3.10 (with pip 23.0.1 and no `uv`), 3.11 and 3.14. With `RESULTFENCE_WHEEL_MCP=1`, it also installs the wheel with its `[mcp]` extra into a second fresh venv, which downloads the pinned SDK, and runs the MCP demo from there. That step passed on Python 3.11.
+- **Claude Code against the installed wheel:** one smoke session passed on 2026-12-12 (see [Named host: Claude Code](#named-host-claude-code)). It checks the integration and is not a benchmark result.
 
 ## Limits and blind spots
 
@@ -409,8 +470,10 @@ Not built yet: GraphQL contracts, a transparent MCP proxy, a live model benchmar
 
 ## Development
 
+In the Quickstart's activated virtual environment:
+
 ```bash
-pip install -e '.[test,mcp]'                     # the MCP tests skip without the [mcp] extra
+python -m pip install -e ".[test,mcp]"           # the MCP tests skip without the [mcp] extra
 python -m pytest                                 # unit, acceptance, sweep and MCP tests
 python tests/sweep.py                            # sweep table by class
 python scripts/run_benchmark.py --plan benchmarks/pagination-v1/plan.json --out /tmp/resultfence-benchmark
