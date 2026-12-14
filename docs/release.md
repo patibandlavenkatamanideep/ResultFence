@@ -1,6 +1,6 @@
 # Release candidate: 0.1.0rc1
 
-Nothing is released yet. This page lists what has to be true before the first release, what has been checked, and how a second engineer can try the quickstart.
+Nothing is released yet. This page lists what has to be true before the first release, what has been checked, and what is left to validate after it.
 
 ## Gates
 
@@ -16,7 +16,7 @@ Nothing is released yet. This page lists what has to be true before the first re
 | The sdist's own tests and benchmark pass outside git | Done on 2026-12-07 |
 | Package metadata passes `twine check --strict` | Done, and again at `5faa0d3` |
 | The name `resultfence` is free | Free on PyPI and TestPyPI on 2026-12-14 (both returned HTTP 404). Not reserved. |
-| A second engineer tries the quickstart | **Pending.** A handoff is prepared, and no feedback has come back yet. Runs by the maintainer or by an AI session do not count. |
+| An independent user tries the Quickstart | **No longer a release gate, and not done.** On 2026-12-14 the maintainer removed it as a mandatory gate and moved it to post-release validation (see below). No independent user trial has been completed. |
 
 The live benchmark is not a release gate. Until it runs, the README and [benchmark.md](benchmark.md) must keep saying it was not run. The Claude Code smoke test below does not change that.
 
@@ -162,11 +162,13 @@ This found one problem, in a test. The HTTP timeout test's server thread wrote a
 
 This check did not cover the `actions/checkout` and `actions/setup-python` steps or GitHub's runner image. The first runs on GitHub did, and every job passed.
 
-## Second-engineer trial
+## Post-release validation: an independent user trial
 
-**Status: pending.** Ask a Python engineer who has never worked on ResultFence to do this on their own machine, without help. It needs no keys, and no network beyond package downloads.
+**Status: not done.** No independent user has tried the Quickstart or the package. On 2026-12-14 the maintainer decided to release 0.1.0rc1 without this trial and moved it here from the release gates. [PROJECT.md](https://github.com/patibandlavenkatamanideep/ResultFence/blob/main/PROJECT.md) asks for it at the release-candidate stage; that part is deferred. Until a trial is done, the README must keep saying that no independent user has validated the package.
 
-1. Clone the repository, check out the commit named in the handoff, and follow only the README's Quickstart. Do not read the source first.
+Ask a Python engineer who has never worked on ResultFence to do this on their own machine, without help. It needs no keys, and no network beyond package downloads.
+
+1. Clone the repository, check out the commit or tag named in the request, and follow only the README's Quickstart. Do not read the source first.
 2. Report:
    - OS, Python version and pip version
    - any installation problem, with its output
@@ -175,7 +177,7 @@ This check did not cover the `actions/checkout` and `actions/setup-python` steps
    - anything that was unclear, and any command whose exit code or output differed from the README
 3. Send the report to the maintainer or open an issue.
 
-The report is recorded here, separately from the maintainer's own runs. Confirmed problems are fixed and retested before the release.
+Runs by the maintainer or by an AI session do not count as independent. A report is recorded here, separately from the maintainer's own runs. Confirmed problems are fixed in a later release.
 
 ## Cutting the release
 
@@ -193,4 +195,4 @@ Do this only after the gates above are met.
    - Install the wheel into a fresh venv and run the Quickstart demos.
 4. With approval, upload those files to TestPyPI. Install from there into a fresh venv, then run the Quickstart against the installed package.
 5. With separate approval, upload the same files to PyPI, tag `v0.1.0rc1` on the merged commit, and write release notes from the CHANGELOG.
-6. Keep the README's limits: synthetic data, pre-release, not production-ready, delivery observed only where stated, and the live benchmark not run.
+6. Keep the README's limits: synthetic data, pre-release, not production-ready, delivery observed only where stated, the live benchmark not run, and no independent user trial.
