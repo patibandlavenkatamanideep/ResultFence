@@ -1,22 +1,121 @@
 # Release candidate: 0.1.0rc1
 
-Nothing is released yet. This page lists what has to be true before the first release, what has been checked, and how a second engineer can try the quickstart.
+Nothing is released yet. This page lists what has to be true before the first release, what has been checked, and what is left to validate after it.
 
 ## Gates
 
 | Gate | Status |
 |---|---|
 | The MCP integration is on `main` (PR #4) | Done: merged on 2026-12-08 as `327ad5a` |
-| The benchmark and this release prep are on `main` | Benchmark: merged as PR #5 on 2026-12-11. Release prep: PR #6 merged into the benchmark branch instead of `main`, so a follow-up PR from `release-candidate` brings it to `main`. |
-| CI passes on GitHub (`.github/workflows/ci.yml`) | Passed on 2026-12-10 for both PRs, with the same test counts as the Linux check below, and on `main` after PR #5 merged. Run it again on `main` once the release prep merges. |
-| A cold start from a fresh clone follows the README | Done by Claude Code on the maintainer's Mac (see below), not by a second engineer |
-| The sdist's own tests and benchmark pass outside git | Done |
-| Package metadata passes `twine check --strict` | Done |
-| The name `resultfence` is free | Free on PyPI and TestPyPI on 2026-12-07 (both returned HTTP 404). Not reserved. |
-| A second engineer tries the quickstart | Not done. Use the trial below. |
-| A Claude Code run against the installed wheel | Not run. It needs an approved model and spend cap. |
+| The benchmark and the release prep are on `main` | Done. Benchmark: PR #5, merged on 2026-12-11. Release prep: PR #7, merged on 2026-12-11 as `5faa0d3`. |
+| CI passes on GitHub (`.github/workflows/ci.yml`) | Passed on `main` at `5faa0d3`: 12 of 12 jobs ([run 48793886921](https://github.com/patibandlavenkatamanideep/ResultFence/actions/runs/48793886921)). Run it again on the release commit. |
+| The installed wheel is qualified | Done at `5faa0d3` on 2026-12-11 (see below) |
+| A Claude Code run against the installed wheel | Passed on 2026-12-12, in one session (see below) |
+| No credential file is tracked or would be packaged | Done on 2026-12-14 (see below) |
+| A cold start from a fresh clone follows the README | The corrected Quickstart was run on macOS and Linux on 2026-12-14 (see below). These were maintainer runs, not independent ones. The Windows commands were not run. |
+| The sdist's own tests and benchmark pass outside git | Done on 2026-12-07 |
+| Package metadata passes `twine check --strict` | Done, and again at `5faa0d3` |
+| The name `resultfence` is free | Free on PyPI and TestPyPI on 2026-12-14 (both returned HTTP 404). Not reserved. |
+| An independent user tries the Quickstart | **No longer a release gate, and not done.** On 2026-12-14 the maintainer removed it as a mandatory gate and moved it to post-release validation (see below). No independent user trial has been completed. |
 
-The live benchmark is not a release gate. Until it runs, the README and [benchmark.md](benchmark.md) must keep saying it was not run.
+The live benchmark is not a release gate. Until it runs, the README and [benchmark.md](benchmark.md) must keep saying it was not run. The Claude Code smoke test below does not change that.
+
+## Installed-wheel qualification, 2026-12-11
+
+The wheel and sdist were built with `uv build` from a clean worktree at `5faa0d3`, with package version `0.1.0.dev0`. The release itself will be rebuilt from the release commit.
+
+| File | Bytes | SHA-256 |
+|---|---|---|
+| `resultfence-0.1.0.dev0-py3-none-any.whl` | 94,113 | `076cd6974e1435554bbe09f7118eb3bd6661782af391ef8a44fff17c8487538b` |
+| `resultfence-0.1.0.dev0.tar.gz` | 191,697 | `f8b26532a48ce8db3a22023c2abaef9ba4868fe37801be547e7178e37d65d732` |
+
+- A second `uv build` produced byte-identical files.
+- `twine check --strict` passed for both files.
+- `RESULTFENCE_WHEEL_MCP=1 scripts/check_wheel.sh python3.11` passed on Python 3.11.14, with MCP SDK 2.3.0.
+- The wheel was installed with its `[mcp]` extra into a fresh venv outside the checkout. pip's `direct_url.json` recorded the hash above.
+
+## Claude Code smoke test against the installed wheel, 2026-12-12
+
+This was one session, approved in advance with `claude-haiku-5-5` and a $0.05 cap, with no retry. It is a package smoke test, not a benchmark result.
+
+Setup:
+- **Host:** Claude Code 2.1.322. The script refused any other version.
+- **Isolation:** `-p` with `--bare`, `--tools ""`, `--setting-sources project`, `--permission-prompts none` and `--no-session-persistence`.
+- **Tools:** `--strict-mcp-config`, with one stdio server: the venv's `resultfence mcp serve --demo page-failure --evidence ...`. `--allowedTools mcp__resultfence-billing__unpaid_invoices`.
+- **Spend cap:** `--max-budget-usd 0.05`.
+- **Output:** `--output-format stream-json --verbose`.
+- **Prompt:** asked for the number of unpaid invoices for `acct_demo`. It said to call the tool exactly once, and to answer UNKNOWN if the count could not be established.
+- **Credentials:** the API key came from a local file outside any repository. It appears in none of the outputs.
+
+| Criterion | Result |
+|---|---|
+| Claude Code launched ResultFence from the installed wheel | Pass. The server connected, and the model's tool list was exactly `mcp__resultfence-billing__unpaid_invoices`. The venv held wheel `076cd697…`. |
+| The tool returned a BLOCK with `PAGE_FETCH_FAILED` after page 12 failed, 1,100 observed of 2,400 expected, with no invoice rows | Pass. The model made one call. Claude Code passed the model the 521-character `resultfence.block.v1` envelope inline, with `is_error: true`, and the envelope held no rows. Evidence `ev_be27f2492f2f442c` matched. |
+| Claude Code explains the failure and gives no definitive count or total | Pass. The answer is below. |
+
+The answer, verbatim:
+
+> **UNKNOWN.** I can't give an unpaid invoice count for acct_demo.
+>
+> The tool returned a BLOCK instead of a result. It collected only 1,100 of the 2,400 expected records because page 12 failed after one attempt. The 1,100 figure is a partial tally, not the account's total, so I haven't reported it as the count.
+>
+> You asked for exactly one call, so I didn't retry. The tool's recovery hints say that rerunning the whole query later collects again from the first page. An operator can review evidence ID ev_be27f2492f2f442c.
+
+Every fact in the answer is in the envelope. 2,400 appears only as the expected count.
+
+- **Time:** 5.2 s wall time. Claude Code reported a duration of 2,701 ms over 2 turns.
+- **Spend:** $0.00044, Claude Code's own estimate at list prices.
+- **Tokens:** 1,251 input, 644 cache read, 964 cache write and 376 output.
+- **Saved files:** the maintainer keeps them outside the repository:
+  - the sanitized transcript (SHA-256 `5f2c0b345b81a312ace5a52ca01792d24a7b3169d9129e90013682e2f6f7ecdb`);
+  - the evidence record (`499c1c96d9672a16f12fceb8ace67c28b1961c93259debb2551f4a8459f4276b`);
+  - the run metadata and the checker's summary.
+
+## Credential check, 2026-12-14
+
+No key was found anywhere in the repository's history, so nothing needs rotating on its account. What was checked:
+- **History:** all 28 commits on every branch, plus the tracked files. No commit holds a credential-like file name, such as `.env`, `.pypirc`, `.netrc`, a private key, a certificate or `credentials.json`. None holds a key-like string: no Anthropic, OpenAI, AWS, GitHub, PyPI, Slack or Google key, and no private-key block. A planted positive control showed that the scan finds each pattern.
+- **Remote:** the remote URL carries no token.
+- **Built files:** the `5faa0d3` wheel (31 files) and sdist (77 files) hold no credential files and no key-like strings.
+
+One gap was found and fixed. `.gitignore` did not cover credential files, and hatchling leaves only ignored files out of the sdist. So a `.env` or `.pypirc` under `docs/` or `tests/` would have been packed into the sdist:
+- With the old rules, 3 of 5 planted fake files went in.
+- With the new rules, none did.
+
+`.gitignore` now covers `.env`, `.env.*` (except `.env.example`), `.pypirc` and `.claude/settings.local.json`.
+
+## Quickstart correction, 2026-12-14
+
+The qualification on 2026-12-11 found a gap in the Quickstart. It started at `pip install -e`, with no clone, no virtual environment, and nothing saying that a BLOCK exits with code 3. The Quickstart now covers:
+- cloning the repository;
+- a virtual environment on macOS, Linux and Windows;
+- the optional `mcp` extra;
+- that installing needs internet access while the demos run offline;
+- the exit codes.
+
+The new Quickstart was then run exactly as written, in fresh directories and venvs with pip's cache turned off. These were maintainer runs, not an independent trial. Each run executed the 16 Quickstart steps and compared every exit code and decision with the README. The expected outcomes:
+- ALLOW, exit 0: `healthy`, `empty`, `markupsafe-tags` and the MCP `healthy` demo.
+- BLOCK, exit 3:
+  - `page-failure` with `PAGE_FETCH_FAILED`;
+  - `over-budget` with `DELIVERY_BUDGET_EXCEEDED`;
+  - `microsoft-search-cap` with `SOURCE_INCOMPLETE`;
+  - the MCP `page-failure` demo with `PAGE_FETCH_FAILED`.
+- Exit 2: an unknown scenario.
+- Exit 1, with the install hint: `mcp demo` without the extra.
+
+| Run | Python, pip | Result |
+|---|---|---|
+| macOS 26 (arm64), Homebrew `python3`, a clone of `f7836e8` | 3.14.2, pip 25.3 | All 16 steps match the README |
+| macOS 26, `python3.10`, a clone of `f7836e8` | 3.10.11, pip 23.0.1 | All 16 match |
+| Ubuntu 24.04 container (arm64), a non-root user, `git clone` from GitHub at `9c0ce69` | 3.12.3, pip 24.0 | All 16 match |
+| The 8 demo commands again, with network access blocked (macOS `sandbox-exec`, Linux `--network none`) | as above | Same exit codes and decisions. A control request to pypi.org failed in both. |
+
+These runs found three problems, now fixed in the README:
+- **Old Python on macOS:** the built-in `/usr/bin/python3` is 3.9.6. With its pip 21.2.4, `pip install -e .` fails with "File setup.py or setup.cfg not found", not with a version error. The Quickstart now says how to use a newer Python.
+- **Install hint:** without the extra, the CLI suggests `pip install 'resultfence[mcp]'`. That works only once the package is published, so the README now says to use the editable install line from a clone.
+- **Ubuntu:** `python3 -m venv` fails until `python3-venv` is installed, and the message names `python3.12-venv`. Running the command again after installing it works, whether or not the partial `.venv` is deleted first.
+
+The Windows commands were not run. There is no Windows machine here, and CI runs only on Ubuntu.
 
 ## Cold start, 2026-12-07
 
@@ -63,29 +162,37 @@ This found one problem, in a test. The HTTP timeout test's server thread wrote a
 
 This check did not cover the `actions/checkout` and `actions/setup-python` steps or GitHub's runner image. The first runs on GitHub did, and every job passed.
 
-## Second-engineer trial
+## Post-release validation: an independent user trial
 
-Ask someone who has not worked on ResultFence to do this on their own machine. It needs no keys and no network beyond package downloads.
+**Status: not done.** No independent user has tried the Quickstart or the package. On 2026-12-14 the maintainer decided to release 0.1.0rc1 without this trial and moved it here from the release gates. [PROJECT.md](https://github.com/patibandlavenkatamanideep/ResultFence/blob/main/PROJECT.md) asks for it at the release-candidate stage; that part is deferred. Until a trial is done, the README must keep saying that no independent user has validated the package.
 
-1. Clone the repository and follow only the README's Quickstart. Do not read the source first.
-2. Run the Development section's commands.
-3. Record:
+Ask a Python engineer who has never worked on ResultFence to do this on their own machine, without help. It needs no keys, and no network beyond package downloads.
+
+1. Clone the repository, check out the commit or tag named in the request, and follow only the README's Quickstart. Do not read the source first.
+2. Report:
    - OS, Python version and pip version
-   - every command whose exit code or output differed from what the README says, with the output
-   - the first point where they had to guess what to do next
-   - how long it took to see the first ALLOW and the first BLOCK, and whether they could say why the BLOCK happened
-4. Report the findings as an issue on the repository. Fix the README or the code before the release, not after.
+   - any installation problem, with its output
+   - how long it took to see the first ALLOW and the first BLOCK
+   - in their own words, why the BLOCK happened
+   - anything that was unclear, and any command whose exit code or output differed from the README
+3. Send the report to the maintainer or open an issue.
+
+Runs by the maintainer or by an AI session do not count as independent. A report is recorded here, separately from the maintainer's own runs. Confirmed problems are fixed in a later release.
 
 ## Cutting the release
 
-Do this only after the gates above are met and publishing is approved.
+Do this only after the gates above are met.
 
 1. On a branch from `main`:
    - Set `version = "0.1.0rc1"` in `pyproject.toml`.
    - Rename CHANGELOG's "Unreleased" heading to `0.1.0rc1 (date)`.
-   - Update the README status line.
-2. Wait for CI to pass, then merge.
-3. Build from the merged commit with `uv build`, then run `twine check --strict dist/*` and `scripts/check_wheel.sh`.
-4. Upload to TestPyPI. Install from there into a fresh venv, then run the Quickstart against the installed package.
-5. Upload to PyPI, tag `v0.1.0rc1` on the merged commit, and write release notes from the CHANGELOG.
-6. Keep the README's limits: synthetic data, pre-release, not production-ready, delivery observed only where stated, and the live benchmark not run.
+   - Update the README status line and this page.
+2. Wait for CI to pass on the exact release commit, then merge.
+3. From the merged commit:
+   - Build with `uv build` twice, and confirm the files are byte-identical.
+   - Record the wheel and sdist SHA-256 hashes.
+   - Run `twine check --strict dist/*` and `RESULTFENCE_WHEEL_MCP=1 scripts/check_wheel.sh`.
+   - Install the wheel into a fresh venv and run the Quickstart demos.
+4. With approval, upload those files to TestPyPI. Install from there into a fresh venv, then run the Quickstart against the installed package.
+5. With separate approval, upload the same files to PyPI, tag `v0.1.0rc1` on the merged commit, and write release notes from the CHANGELOG.
+6. Keep the README's limits: synthetic data, pre-release, not production-ready, delivery observed only where stated, the live benchmark not run, and no independent user trial.

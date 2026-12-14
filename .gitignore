@@ -10,3 +10,9 @@ htmlcov/
 # local demo output
 resultfence-evidence*.jsonl*
 *.bundle.json
+# local credentials, such as API keys and upload tokens: never commit
+.env
+.env.*
+!.env.example
+.pypirc
+.claude/settings.local.json

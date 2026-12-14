@@ -5,7 +5,7 @@
 This benchmark has two parts:
 
 - **Offline (measured).** Ten frozen synthetic cases, each run under three matched conditions. It measures collection and simulated delivery only. It needs no network, credentials or model.
-- **Live (prepared, NOT RUN).** The same 30 trials put to a model through Claude Code. The prompts, MCP configs, trial order, run script, collector and grader exist and are tested. No model has been called. The run waits for explicit approval of the model and the spend caps.
+- **Live (prepared, NOT RUN).** The same 30 trials put to a model through Claude Code. The prompts, MCP configs, trial order, run script, collector and grader exist and are tested. No trial has called a model. The run waits for explicit approval of the model and the spend caps.
 
 The offline numbers say what each condition hands over. They say nothing about what a model would answer, so they show no model-reliability gain.
 
@@ -191,16 +191,29 @@ Two host behaviors are expected to show up in the live run and will be recorded 
 - **Error results get shortened.** In C04, the raw and metadata results are error results of about 146,000 characters. Claude Code's documentation says it shortens error text over about 11,000 characters to its first and last 5,000. Their delivery would then be recorded as `unknown`, with the character count.
 - **Large successful results go to a file.** In C08, the raw and metadata results (about 317,000 bytes) are over the declared 50,000-character size. They are expected to be moved to a file and recorded as `file_offload`.
 
-### Next authorized smoke run: NOT RUN
+### Installed-wheel smoke run: done 2026-12-12; the 30 trials are still NOT RUN
 
-Before the 30 trials, one Claude Code smoke run should use the installed wheel rather than the checkout:
+One approved Claude Code session used the installed wheel rather than the checkout:
+- It ran Claude Code 2.1.322 with `claude-haiku-5-5`, under a $0.05 cap.
+- The `0.1.0.dev0` wheel, built at `5faa0d3`, was installed with its `[mcp]` extra into a fresh venv.
+- The MCP config pointed at that venv's `resultfence mcp serve --demo page-failure`.
+- The isolation flags were the live settings above (`--bare`, `--tools ""`, `--strict-mcp-config`, one allowed tool, `--permission-prompts none`, `--no-session-persistence`).
 
-- Install the wheel with its `[mcp]` extra into a fresh venv.
-- Point an MCP config at that venv's `resultfence` command.
-- Use the live settings above.
-- Check from the init event that the model sees only the benchmark tool. It is not yet verified whether `--tools ""` also removes ToolSearch, or whether the MCP tool can still be called without it.
+It answered the open question:
+- The init event listed exactly one tool, `mcp__resultfence-billing__unpaid_invoices`. So `--tools ""` also removes ToolSearch.
+- The model called the MCP tool directly, without ToolSearch.
 
-The smoke run calls a model, so it needs the same approval.
+What the session showed:
+- It made one call.
+- The tool result was the 521-character BLOCK envelope, delivered inline as an error result.
+- The model answered UNKNOWN.
+- Claude Code estimated the cost at $0.00044.
+
+What it did not test:
+- It used the demo server, not this benchmark's trial server (`run_benchmark.py serve`).
+- It was one session.
+
+So it shows that the installed package works with Claude Code as the host. It is not a benchmark result. The details are in [release.md](release.md). The live comparison above still needs its own approval of the model and the spend caps.
 
 ## RDAB and EvalSeal: checked, not used yet
 

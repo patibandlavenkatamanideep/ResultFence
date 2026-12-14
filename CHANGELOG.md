@@ -19,7 +19,7 @@ Nothing is released yet. Version numbers follow the package version in `pyprojec
     - It let the 1/1 blind spot through, as did the other two conditions.
     - It agreed with all 10 labels.
     - Delivery is simulated, and no answers were measured.
-- **Live comparison, prepared and not run.** `run_benchmark.py live-plan` writes prompts that are identical across conditions, one MCP config per trial, a fixed rotated trial order, and a run script. The script is not executable and refuses to start without approval, a model, per-run and total spend caps, an API key and Claude Code 2.1.322. `serve`, `collect-live`, `grade` and `live-spent` cover the trial server, stream-json collection, deterministic grading and spend tracking. No model has been called.
+- **Live comparison, prepared and not run.** `run_benchmark.py live-plan` writes prompts that are identical across conditions, one MCP config per trial, a fixed rotated trial order, and a run script. The script is not executable and refuses to start without approval, a model, per-run and total spend caps, an API key and Claude Code 2.1.322. `serve`, `collect-live`, `grade` and `live-spent` cover the trial server, stream-json collection, deterministic grading and spend tracking. No trial has called a model.
 - **RDAB and EvalSeal assessed, not used.**
   - EvalSeal 2.2.0 refuses scorer kinds other than its four built-in ones.
   - Its `answer_match` scored two `ANSWER: UNKNOWN` replies as wrong, because it read numbers from earlier in the reply.
@@ -27,7 +27,7 @@ Nothing is released yet. Version numbers follow the package version in `pyprojec
   - RDAB has no paginated tool and no abstention-aware correctness score.
   - [docs/benchmark.md](docs/benchmark.md) says what each would need. The live trial server's call log now records each call's arguments and their canonical-JSON SHA-256, which matches EvalSeal's `input_sha256` convention.
 - **CI workflow** (`.github/workflows/ci.yml`): tests with and without the MCP SDK on Python 3.10 to 3.14, the offline benchmark run twice and compared, and the clean-wheel check. Every job passed on its first GitHub runs, on 2026-12-10.
-- **Release checklist** (`docs/release.md`): the gates for 0.1.0rc1 and their status, a cold start from a fresh clone, a second-engineer trial, and the release steps. Nothing is published.
+- **Release checklist** (`docs/release.md`): the gates for 0.1.0rc1 and their status, a cold start from a fresh clone, the release steps, and an independent user trial moved to post-release validation and not yet done. Nothing is published.
 - **First MCP integration.** `resultfence mcp serve` fences explicitly mapped read-only tools on one upstream MCP server and serves them to a host over stdio.
   - It is built on MCP Python SDK 2.3.0, pinned through the new optional extra `resultfence[mcp]`. The core still has no runtime dependencies.
   - The upstream connection is pinned to protocol revision `2025-11-25` or `2026-07-28`. Startup fails on any other.
@@ -39,6 +39,11 @@ Nothing is released yet. Version numbers follow the package version in `pyprojec
   - `mcp serve --max-output-bytes N` can only lower each tool's delivery budget, for example to the size a host keeps inline.
   - `resultfence mcp demo` runs host → fenced server → synthetic billing MCP server over real stdio. Its scenarios are `healthy`, `page-failure`, `over-budget`, `empty` and `small`. `mcp demo-config` prints the demo mapping.
 - **Claude Code as the named host.** Claude Code 2.1.322 ran headless against the fenced server in four runs, recorded in the README. In one, an allowed 309,940-byte result reached the host intact, but Claude Code moved it to a file instead of showing it to the model. With a 50,000-byte budget, the same request blocked before delivery.
+- **Installed-wheel smoke test under Claude Code.** On 2026-12-12 one session ran Claude Code 2.1.322 with `claude-haiku-5-5` against the `0.1.0.dev0` wheel, installed with `[mcp]` in a fresh venv. Built-in tools were removed and only the fenced tool was allowed.
+  - The model made one call and received the BLOCK envelope: `PAGE_FETCH_FAILED`, with 1,100 of 2,400 records and no rows.
+  - It answered UNKNOWN.
+  - Claude Code estimated the cost at $0.00044.
+  - It is an integration check, not a benchmark result.
 - **First external integration: GitHub REST.** `resultfence github` fences one documented endpoint (`tags`, `branches`, `releases`, `issues`, `pulls`, `search-repositories`; API version `2022-11-28`), live or from a recorded fixture. Search treats `total_count` as an estimate and blocks with `SOURCE_INCOMPLETE` when the source reports more than its 1,000-result cap, when a run reaches the cap, or on `incomplete_results: true`.
 - **`LinkContract`** for RFC 8288 `Link` header pagination, with a strict `Link` parser.
   - Only continuation values are taken from a link. Requests are rebuilt from the approved origin and path, and a link to another origin, scheme, userinfo or query blocks with the new reason `CONTINUATION_OUT_OF_SCOPE`.
@@ -71,9 +76,19 @@ Nothing is released yet. Version numbers follow the package version in `pyprojec
   - There are project URLs and keywords.
   - The Python classifiers list 3.10 to 3.14, the versions the full suite passes on.
 - The README's links to PROJECT.md, LICENSE and the docs are absolute GitHub links, so they work on PyPI.
+- The README Quickstart now starts from nothing. It covers:
+  - cloning the repository;
+  - creating and activating a virtual environment on macOS, Linux and Windows;
+  - the optional `mcp` extra;
+  - that installing needs internet access while the demos run offline;
+  - that exit code 3 is an intended BLOCK.
 
 ### Fixed
 
+- `.gitignore` now covers local credential files: `.env`, `.env.*` (except `.env.example`), `.pypirc` and `.claude/settings.local.json`.
+  - Hatchling skips ignored files, so they also stay out of the sdist.
+  - Before this fix, a `.env` or `.pypirc` placed under `docs/` or `tests/` would have been packed into the sdist.
+  - No credential was ever committed or packaged.
 - The benchmark report no longer calls the code tree clean when it runs outside a git checkout, such as from the sdist. It says the tree state is unknown.
 
 ## v0.1 gate (merged in #1, not released)
