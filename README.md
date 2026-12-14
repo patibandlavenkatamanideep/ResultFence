@@ -25,6 +25,8 @@ source .venv/bin/activate          # the prompt now starts with (.venv)
 python -m pip install -e .
 ```
 
+If `python3` is older than 3.10, install a newer Python and call it by its versioned name, for example `python3.12 -m venv .venv`. You can get one from python.org or your package manager. macOS's built-in `/usr/bin/python3` is 3.9. With it, `pip install -e .` fails with a misleading message saying that `setup.py` was not found.
+
 On Debian or Ubuntu, if `python3 -m venv` says `ensurepip` is not available, install the venv module with `sudo apt install python3-venv`, delete the partly created `.venv` folder, and run the command again.
 
 Windows, in PowerShell:
@@ -69,7 +71,7 @@ resultfence mcp demo --scenario page-failure   # BLOCK, exit 3: host -> fenced M
 resultfence mcp demo --scenario healthy        # ALLOW, exit 0
 ```
 
-Without the extra, `resultfence mcp demo` exits 1 and prints the command that installs it.
+Without the extra, `resultfence mcp demo` exits 1 with a message that the SDK is missing. In a clone, install it with the `pip install -e ".[mcp]"` line above. The `pip install 'resultfence[mcp]'` form in the message works only once ResultFence is published on PyPI.
 
 Flags: `--evidence PATH` appends the evidence record to a JSONL file. `--bundle PATH` writes a replay bundle. `--json` prints a machine-readable report.
 
