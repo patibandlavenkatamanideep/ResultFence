@@ -1,0 +1,57 @@
+name: Bug report
+description: A wrong ALLOW or BLOCK, a crash, or output that differs from the README.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Do not post API keys, tokens or private data. Evidence files and replay bundles describe your source and your requests, so check them before you attach them.
+
+        Exit code 3 is a BLOCK, not a crash, and the Quickstart's BLOCK demos are intended. Report a BLOCK if you think the decision is wrong.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: command-output
+    attributes:
+      label: The exact command, its exit code and its full output
+      render: shell
+    validations:
+      required: true
+  - type: input
+    id: resultfence-version
+    attributes:
+      label: Output of `resultfence --version`
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Your OS and its version, and the output of `python --version` and `python -m pip --version`.
+    validations:
+      required: true
+  - type: dropdown
+    id: install-route
+    attributes:
+      label: How did you install ResultFence?
+      options:
+        - From PyPI
+        - From a clone, with pip install -e
+        - From a wheel or sdist file
+        - Another way (say how above)
+    validations:
+      required: true
+  - type: dropdown
+    id: mcp-extra
+    attributes:
+      label: Is the mcp extra installed?
+      options:
+        - "Yes"
+        - "No"
+        - Not sure
+    validations:
+      required: true

@@ -1,7 +1,7 @@
 """ResultFence: gate paginated, read-only tool results against a declared
 source contract and an explicit delivery policy."""
 
-__version__ = "0.1.0.dev0"
+__version__ = "0.1.0rc1"
 
 from .collector import (
     FetchAuthorizationError,

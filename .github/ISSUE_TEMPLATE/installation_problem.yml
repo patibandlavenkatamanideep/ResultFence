@@ -1,0 +1,43 @@
+name: Installation problem
+description: Python, venv or pip trouble while installing ResultFence or following the Quickstart.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Do not post API keys, tokens or private data. The Quickstart needs Python 3.10 or newer and internet access for pip.
+  - type: dropdown
+    id: install-route
+    attributes:
+      label: How were you installing ResultFence?
+      options:
+        - The Quickstart, from a clone
+        - From PyPI
+        - From a wheel or sdist file
+        - Another way (say how below)
+    validations:
+      required: true
+  - type: input
+    id: step
+    attributes:
+      label: Which step failed?
+      description: For example, "creating the virtual environment" or "pip install -e .".
+    validations:
+      required: true
+  - type: textarea
+    id: command-output
+    attributes:
+      label: The exact command and its full output
+      render: shell
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Your OS and its version, and the output of `python --version` and `python -m pip --version`. Say if you are behind a proxy, offline, or using a managed or system Python.
+    validations:
+      required: true
+  - type: textarea
+    id: other
+    attributes:
+      label: Anything else that was unclear in the README

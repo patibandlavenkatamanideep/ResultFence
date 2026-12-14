@@ -1,10 +1,19 @@
 # Changelog
 
-Nothing is released yet. Version numbers follow the package version in `pyproject.toml`.
+Version numbers follow the package version in `pyproject.toml`.
 
-## Unreleased
+## 0.1.0rc1 (2026-12-14)
+
+The first public release candidate. It is experimental and not production-ready.
+- No independent user has validated it yet. That trial is planned for after the release.
+- The 30-trial live model benchmark has not been run.
+- Supported: CPython 3.10 to 3.14, tested on Linux and macOS. Windows is not tested.
+- The core has no runtime dependencies. The optional `mcp` extra pins MCP Python SDK 2.3.0.
 
 ### Added
+
+- **Reporting problems.** GitHub issue forms for bugs and for installation problems. The README says what to include, and what not to post.
+- **Validation status and supported environments**, a README section on what this release candidate has and has not been checked on.
 
 - **Benchmark pagination-v1, offline.** `scripts/run_benchmark.py` runs ten frozen synthetic cases under three matched conditions: raw, metadata and fenced. It needs no network, credentials or model. See [docs/benchmark.md](docs/benchmark.md).
   - The cases cover three healthy results, a failed page, a capped source, duplicates behind a plausible count, a snapshot change, an over-limit result, a self-consistent omission (the blind spot) and a recoverable retry.
