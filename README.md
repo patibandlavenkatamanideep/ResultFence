@@ -27,7 +27,7 @@ python -m pip install -e .
 
 If `python3` is older than 3.10, install a newer Python and call it by its versioned name, for example `python3.12 -m venv .venv`. You can get one from python.org or your package manager. macOS's built-in `/usr/bin/python3` is 3.9. With it, `pip install -e .` fails with a misleading message saying that `setup.py` was not found.
 
-On Debian or Ubuntu, if `python3 -m venv` says `ensurepip` is not available, install the venv module with `sudo apt install python3-venv`, delete the partly created `.venv` folder, and run the command again.
+On Debian or Ubuntu, `python3 -m venv` can fail because `ensurepip` is not available. If it does, install the venv module with `sudo apt install python3-venv`, then run `python3 -m venv .venv` again. The error message may name a versioned package such as `python3.12-venv`; that package works too.
 
 Windows, in PowerShell:
 
