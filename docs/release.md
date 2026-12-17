@@ -1,6 +1,25 @@
 # Release candidate: 0.1.0rc1
 
-This page lists what had to be true before the first release candidate, 0.1.0rc1, what was checked, how it is released, and what is left to validate after it. The published files' hashes, the uploads and the tag are recorded in the GitHub release, because a file cannot hold the hash of the package it ships in.
+This page lists what had to be true before the first release candidate, 0.1.0rc1, what was checked, how it is released, and what is left to validate after it. A file cannot hold the hash of the package it ships in, so the hashes, the uploads and the tag are recorded here after the release, and in the GitHub release.
+
+## Release record
+
+The release commit is [`806afdc`](https://github.com/patibandlavenkatamanideep/ResultFence/commit/806afdcf1c1b4e97c79887a780fa863cabe7ce19), which merged PR #9 on 2026-12-14. Its tree is `16b630039fbc4378acc1e054f33776a2c1e240a2`. CI passed there, 12 of 12 jobs ([run 49311403668](https://github.com/patibandlavenkatamanideep/ResultFence/actions/runs/49311403668)).
+
+| File | Bytes | SHA-256 |
+|---|---|---|
+| `resultfence-0.1.0rc1-py3-none-any.whl` | 96,749 | `1ef62338a0a7c0b98143b6c447bc46166b0bf47012c89ef3fe50b7d32cf3a8da` |
+| `resultfence-0.1.0rc1.tar.gz` | 201,661 | `0db9104b31f1ef8dc7f3f34df96b7c2fc1abb77bd7f3b58876af4c934b51fa51` |
+
+- **Builds:** `uv build` with hatchling pinned to 1.33.0, from two separate clones of the release PR's head commit, `e4210ca`, which has the same tree. The two builds were byte-identical. A rebuild from `806afdc` gave the same hashes.
+- **Checks on these files:** `twine check --strict` and `RESULTFENCE_WHEEL_MCP=1 scripts/check_wheel.sh` passed. The wheel was installed into fresh venvs on Python 3.14 and 3.10, and the sdist into another. The Quickstart demos gave the README's exit codes from each install, and again without network access. Unpacked outside git, the sdist's own tests (496 passed) and benchmark passed.
+
+| Where | Status |
+|---|---|
+| TestPyPI | Published. Uploaded on 2026-12-14 at 17:50 UTC: [test.pypi.org/project/resultfence/0.1.0rc1](https://test.pypi.org/project/resultfence/0.1.0rc1/). TestPyPI serves the hashes above. Installed from TestPyPI into a fresh venv, every file matched the wheel, and each demo gave the exit code the README states. |
+| PyPI | **Not published yet.** |
+| Tag `v0.1.0rc1` | **Not created yet.** It will point at `806afdc`. |
+| GitHub release | **Not created yet.** It will be marked as a pre-release and carry both files and their hashes. |
 
 ## Gates
 
@@ -8,7 +27,7 @@ This page lists what had to be true before the first release candidate, 0.1.0rc1
 |---|---|
 | The MCP integration is on `main` (PR #4) | Done: merged on 2026-12-08 as `327ad5a` |
 | The benchmark and the release prep are on `main` | Done. Benchmark: PR #5, merged on 2026-12-11. Release prep: PR #7, merged on 2026-12-11 as `5faa0d3`. |
-| CI passes on GitHub (`.github/workflows/ci.yml`) | Passed on `main` at `5faa0d3`: 12 of 12 jobs ([run 48793886921](https://github.com/patibandlavenkatamanideep/ResultFence/actions/runs/48793886921)), and on the preparation PR (#8). It must pass again on the release PR and on the merged release commit. |
+| CI passes on GitHub (`.github/workflows/ci.yml`) | Passed on `main` at `5faa0d3`: 12 of 12 jobs ([run 48793886921](https://github.com/patibandlavenkatamanideep/ResultFence/actions/runs/48793886921)), and on the preparation PR (#8). Passed again, 12 of 12, on the release PR's head `e4210ca` and on the merged release commit `806afdc` ([run 49311403668](https://github.com/patibandlavenkatamanideep/ResultFence/actions/runs/49311403668)). |
 | The installed wheel is qualified | Done at `5faa0d3` on 2026-12-11 (see below) |
 | A Claude Code run against the installed wheel | Passed on 2026-12-12, in one session (see below) |
 | No credential file is tracked or would be packaged | Done on 2026-12-14 (see below) |

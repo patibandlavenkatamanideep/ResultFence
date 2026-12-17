@@ -502,6 +502,7 @@ What has not been checked:
 - **MCP classification follows the pinned SDK.** Telling an output-schema failure apart from other client errors depends on SDK 2.3.0's error messages. The tests cover each one, and the exact pin keeps them from changing silently.
 - **Deadlines are cooperative.** A callback that ignores its timeout is outside the time bound. Its late page is still refused.
 - **Completeness is not validity.** It says nothing about semantic validity, freshness, entitlement or ranking correctness, and it is not approval to act.
+- **ResultFence does not inspect record text for embedded instructions.** In full-record mode, ALLOW delivers that text verbatim after the configured checks pass.
 
 Not built yet: GraphQL contracts, a transparent MCP proxy, a live model benchmark run (prepared, not run), OTel, signed evidence, and an operator-only debug preview path.
 
