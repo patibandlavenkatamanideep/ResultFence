@@ -326,6 +326,7 @@ def _replay(args: argparse.Namespace) -> int:
             json.dumps(
                 {
                     "result": "agree" if result.agree else "mismatch",
+                    "delivery_mode": result.delivery_mode,
                     "recorded": result.recorded,
                     "recomputed": result.recomputed,
                     "differences": list(result.differences),
@@ -340,7 +341,7 @@ def _replay(args: argparse.Namespace) -> int:
             return f"{o['decision']:<6} {o['collection']} / {o['consistency']} / {o['delivery']}  [{', '.join(o['reasons']) or 'no reasons'}]"
 
         print(f"Replay of {args.path}")
-        print(f"  contract    {result.contract} · policy {result.policy}")
+        print(f"  contract    {result.contract} · policy {result.policy} · delivery {result.delivery_mode}")
         print(f"  recorded    {line(result.recorded)}")
         print(f"  recomputed  {line(result.recomputed)}")
         print(f"  result      {'AGREE' if result.agree else 'MISMATCH'}")

@@ -1,0 +1,104 @@
+{
+ "bundle_schema": "resultfence.replay.v1",
+ "verifier_version": "0.1.0",
+ "contract": {
+  "style": "link",
+  "name": "github.search-repositories",
+  "version": "2022-11-28",
+  "items_field": "items",
+  "key_field": "id",
+  "key_type": "int",
+  "next_params": [
+   "page"
+  ],
+  "page_param": "page",
+  "first_page": 1,
+  "limit_param": "per_page",
+  "page_size": 1,
+  "total_field": "total_count",
+  "total_is_exact": false,
+  "incomplete_field": "incomplete_results",
+  "result_cap": 1000
+ },
+ "policy": {
+  "policy_id": "resultfence.default",
+  "version": "1",
+  "require_total": false,
+  "require_snapshot": false,
+  "require_handoff": false,
+  "expose_counts": true
+ },
+ "limits": {
+  "max_pages": 32,
+  "max_records": 3000,
+  "max_attempts_per_page": 2,
+  "deadline_seconds": 10.0,
+  "max_output_bytes": 1048576,
+  "retry_delay_seconds": 0.05
+ },
+ "run": {
+  "pages": [
+   {
+    "page": 1,
+    "request": {
+     "cursor": null,
+     "page": 1
+    },
+    "attempts": 1,
+    "status": "ok",
+    "keys": [
+     "k1"
+    ],
+    "meta": {
+     "has_more": {
+      "state": "ok",
+      "value": true
+     },
+     "next_cursor": {
+      "state": "ok",
+      "value": "c1"
+     },
+     "total": {
+      "state": "ok",
+      "value": 8334
+     },
+     "incomplete": {
+      "state": "ok",
+      "value": false
+     },
+     "next_page": {
+      "state": "ok",
+      "value": 2
+     },
+     "last_page": {
+      "state": "ok",
+      "value": 1000
+     },
+     "next_in_scope": {
+      "state": "ok",
+      "value": true
+     }
+    }
+   }
+  ],
+  "stop": {
+   "kind": "halted",
+   "page": 1
+  }
+ },
+ "delivery": {
+  "byte_count": null
+ },
+ "recorded": {
+  "collection": "PARTIAL",
+  "consistency": "NOT_PROVIDED",
+  "delivery": "NOT_CHECKED",
+  "decision": "BLOCK",
+  "reasons": [
+   "SOURCE_INCOMPLETE"
+  ]
+ },
+ "infrastructure": {
+  "evidence_write": "ok"
+ }
+}

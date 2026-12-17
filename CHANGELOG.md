@@ -2,6 +2,22 @@
 
 Version numbers follow the package version in `pyproject.toml`.
 
+## Unreleased
+
+### Added
+
+- **Count-only delivery, opt-in.** A tool mapping can set `"delivery_mode": "count"` (or, from Python, `ResultFence(..., delivery_mode="count")`). An ALLOW then returns `resultfence.count.v1`, which holds the verified count and gate-generated status and evidence metadata, and no records, record text, keys, cursors or upstream text. See the README's [Count-only delivery](README.md#count-only-delivery).
+  - Full-record delivery stays the default. The mode is set by the operator; a host cannot pass it as an argument.
+  - The same pagination, consistency and source-cap checks, policy and collection limits apply. The byte budget applies to the count response. A verified empty result is `count: 0`; a failed collection is still a BLOCK.
+  - Count-only runs write `resultfence.replay.v2` replay bundles, which let replay rebuild and compare the response. Full-record bundles stay `resultfence.replay.v1`, and 0.1.0rc1 bundles still replay.
+  - New exports: `DeliveryMode` and `RecordsNotDelivered`.
+
+### Changed
+
+- Evidence records include `delivery_mode`.
+- `resultfence replay-decision` reports the delivery mode.
+- `mcp serve` tells the host that a count of 0 is a verified empty result, not a BLOCK, when the mapping has a count-only tool. Mappings without one get the same instructions as before.
+
 ## 0.1.0rc1 (2026-12-14)
 
 The first public release candidate. It is experimental and not production-ready.

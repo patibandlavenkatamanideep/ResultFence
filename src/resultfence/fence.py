@@ -28,11 +28,12 @@ from .delivery import (
     budget_state,
     handoff_matches,
     manifest_for,
+    serialize_count,
     serialize_payload,
 )
 from .evidence import EvidenceSink, build_record
 from .explain import explanation, recovery_hints
-from .model import CollectionState, ConsistencyState, Decision, DeliveryState, Finding, Reason
+from .model import CollectionState, ConsistencyState, Decision, DeliveryMode, DeliveryState, Finding, Reason
 from .policy import decide, pre_delivery_reasons, unique_codes
 from .replay import export_bundle
 from .verifier import Verification, verify
@@ -43,6 +44,11 @@ ENVELOPE_FORMAT = "resultfence.block.v1"
 class HandoffRequired(RuntimeError):
     """Records were requested from a provisional ALLOW. With
     ``require_handoff`` the instrumented recipient owns the final decision."""
+
+
+class RecordsNotDelivered(RuntimeError):
+    """Records were requested from a count-only ALLOW, which carries the
+    verified count and no records."""
 
 
 @dataclass(frozen=True)
@@ -56,6 +62,7 @@ class Allowed:
     provisional: bool = False
     manifest: HandoffManifest | None = field(default=None, repr=False)
     replay_bundle: Mapping[str, Any] | None = field(default=None, repr=False, compare=False)
+    delivery_mode: DeliveryMode = DeliveryMode.RECORDS
 
     @property
     def decision(self) -> Decision:
@@ -63,6 +70,8 @@ class Allowed:
 
     def records(self) -> list[Any]:
         """Records parsed from exactly the bytes that were checked."""
+        if self.delivery_mode is DeliveryMode.COUNT:
+            raise RecordsNotDelivered("count-only delivery carries the verified count and no records")
         if self.provisional:
             raise HandoffRequired("pass payload and manifest to accept_handoff() at the recipient")
         return json.loads(self.payload)["records"]
@@ -131,6 +140,7 @@ class ResultFence:
         limits: Limits | None = None,
         integrity_mode: bool = False,
         capture_replay: bool = False,
+        delivery_mode: DeliveryMode | str = DeliveryMode.RECORDS,
         scope_key: bytes | None = None,
         clock: Callable[[], float] = time.monotonic,
         sleep: Callable[[float], None] = time.sleep,
@@ -145,6 +155,11 @@ class ResultFence:
             raise ConfigurationError("unsupported contract type")
         if sink is None or not callable(getattr(sink, "write", None)):
             raise ConfigurationError("an evidence sink is required")
+        try:
+            # Fixed for the life of the fence: fetch() takes no mode argument.
+            self.delivery_mode = DeliveryMode(delivery_mode)
+        except (TypeError, ValueError):
+            raise ConfigurationError(f"delivery_mode must be one of {[m.value for m in DeliveryMode]}") from None
         self.source = source
         self.contract = contract
         self.sink = sink
@@ -173,9 +188,15 @@ class ResultFence:
         payload: bytes | None = None
         delivery = DeliveryState.NOT_CHECKED
         if not pre_delivery_reasons(v, self.policy):
-            payload = serialize_payload(
-                run.records, collection=v.collection, consistency=v.consistency, evidence_id=evidence_id
-            )
+            if self.delivery_mode is DeliveryMode.COUNT:
+                # The same verification gates both modes; only what is handed over differs.
+                payload = serialize_count(
+                    v.observed, collection=v.collection, consistency=v.consistency, evidence_id=evidence_id
+                )
+            else:
+                payload = serialize_payload(
+                    run.records, collection=v.collection, consistency=v.consistency, evidence_id=evidence_id
+                )
             delivery = budget_state(len(payload), self.limits.max_output_bytes)
         run.records = []  # release rows: only checked bytes leave this method
         byte_count = len(payload) if payload is not None else None
@@ -197,6 +218,7 @@ class ResultFence:
             verification=v,
             outcome=outcome,
             delivery=delivery,
+            delivery_mode=self.delivery_mode,
             byte_count=byte_count,
             payload_sha256=digest,
         )
@@ -218,6 +240,9 @@ class ResultFence:
                 delivery=delivery,
                 outcome=outcome,
                 evidence_write="ok" if recorded else "failed",
+                delivery_mode=self.delivery_mode,
+                evidence_id=evidence_id,
+                payload=payload,
             )
 
         if not recorded:
@@ -234,6 +259,7 @@ class ResultFence:
                     collection=v.collection,
                     consistency=v.consistency,
                     count=v.observed,
+                    delivery_mode=self.delivery_mode,
                 )
             return Allowed(
                 payload=payload,
@@ -245,6 +271,7 @@ class ResultFence:
                 provisional=outcome.provisional,
                 manifest=manifest,
                 replay_bundle=bundle,
+                delivery_mode=self.delivery_mode,
             )
         return self._blocked(v, delivery, outcome.reasons, byte_count, evidence_id=evidence_id, bundle=bundle)
 
@@ -311,6 +338,7 @@ def accept_handoff(
             delivery=delivery,
             count=manifest.count,
             evidence_id=manifest.evidence_id,
+            delivery_mode=manifest.delivery_mode,
         )
     return Blocked(
         collection=manifest.collection,
