@@ -17,9 +17,9 @@ The release commit is [`806afdc`](https://github.com/patibandlavenkatamanideep/R
 | Where | Status |
 |---|---|
 | TestPyPI | Published. Uploaded on 2026-12-14 at 17:50 UTC: [test.pypi.org/project/resultfence/0.1.0rc1](https://test.pypi.org/project/resultfence/0.1.0rc1/). TestPyPI serves the hashes above. Installed from TestPyPI into a fresh venv, every file matched the wheel, and each demo gave the exit code the README states. |
-| PyPI | **Not published yet.** |
-| Tag `v0.1.0rc1` | **Not created yet.** It will point at `806afdc`. |
-| GitHub release | **Not created yet.** It will be marked as a pre-release and carry both files and their hashes. |
+| PyPI | Published. Uploaded on 2026-12-18 at 17:21 UTC: [pypi.org/project/resultfence/0.1.0rc1](https://pypi.org/project/resultfence/0.1.0rc1/). PyPI serves the hashes above. Installed from PyPI into a fresh Python 3.14 venv, every file matched the wheel, and each demo gave the exit code the README states, before and after installing the `mcp` extra. |
+| Tag `v0.1.0rc1` | Created on 2026-12-18. An annotated tag on `806afdc`: [v0.1.0rc1](https://github.com/patibandlavenkatamanideep/ResultFence/tree/v0.1.0rc1). |
+| GitHub release | Published on 2026-12-18 at 17:32 UTC, marked as a pre-release: [ResultFence 0.1.0rc1 (release candidate)](https://github.com/patibandlavenkatamanideep/ResultFence/releases/tag/v0.1.0rc1). It carries both files and `SHA256SUMS`, which match the hashes above. |
 
 ## Gates
 
