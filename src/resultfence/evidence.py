@@ -17,7 +17,7 @@ from collections.abc import Mapping
 
 from .config import Limits, Policy
 from .contracts import Contract
-from .model import DeliveryState, RunFacts
+from .model import DeliveryMode, DeliveryState, RunFacts
 from .policy import PolicyOutcome
 from .verifier import VERIFIER_VERSION, Verification
 
@@ -133,6 +133,7 @@ def build_record(
     delivery: DeliveryState,
     byte_count: int | None,
     payload_sha256: str | None,
+    delivery_mode: DeliveryMode = DeliveryMode.RECORDS,
 ) -> dict[str, Any]:
     v = verification
     page_detail = [
@@ -166,6 +167,7 @@ def build_record(
         "collection": v.collection.value,
         "consistency": v.consistency.value,
         "delivery": delivery.value,
+        "delivery_mode": delivery_mode.value,
         "reasons": list(outcome.codes),
         "findings": [f.to_json() for f in outcome.reasons[:MAX_FINDINGS]],
         "findings_truncated": len(outcome.reasons) > MAX_FINDINGS,

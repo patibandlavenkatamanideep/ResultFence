@@ -1,0 +1,215 @@
+{
+ "bundle_schema": "resultfence.replay.v1",
+ "verifier_version": "0.1.0",
+ "contract": {
+  "style": "link",
+  "name": "github.tags",
+  "version": "2022-11-28",
+  "items_field": null,
+  "key_field": "name",
+  "key_type": "str",
+  "next_params": [
+   "page"
+  ],
+  "page_param": "page",
+  "first_page": 1,
+  "limit_param": "per_page",
+  "page_size": 10,
+  "total_field": null,
+  "total_is_exact": true,
+  "incomplete_field": null,
+  "result_cap": null
+ },
+ "policy": {
+  "policy_id": "resultfence.default",
+  "version": "1",
+  "require_total": false,
+  "require_snapshot": false,
+  "require_handoff": false,
+  "expose_counts": true
+ },
+ "limits": {
+  "max_pages": 32,
+  "max_records": 3000,
+  "max_attempts_per_page": 2,
+  "deadline_seconds": 10.0,
+  "max_output_bytes": 1048576,
+  "retry_delay_seconds": 0.05
+ },
+ "run": {
+  "pages": [
+   {
+    "page": 1,
+    "request": {
+     "cursor": null,
+     "page": 1
+    },
+    "attempts": 1,
+    "status": "ok",
+    "keys": [
+     "k1",
+     "k2",
+     "k3",
+     "k4",
+     "k5",
+     "k6",
+     "k7",
+     "k8",
+     "k9",
+     "k10"
+    ],
+    "meta": {
+     "has_more": {
+      "state": "ok",
+      "value": true
+     },
+     "next_cursor": {
+      "state": "ok",
+      "value": "c1"
+     },
+     "next_page": {
+      "state": "ok",
+      "value": 2
+     },
+     "last_page": {
+      "state": "ok",
+      "value": 4
+     },
+     "next_in_scope": {
+      "state": "ok",
+      "value": true
+     }
+    }
+   },
+   {
+    "page": 2,
+    "request": {
+     "cursor": "c1",
+     "page": 2
+    },
+    "attempts": 1,
+    "status": "ok",
+    "keys": [
+     "k11",
+     "k12",
+     "k13",
+     "k14",
+     "k15",
+     "k16",
+     "k17",
+     "k18",
+     "k19",
+     "k20"
+    ],
+    "meta": {
+     "has_more": {
+      "state": "ok",
+      "value": true
+     },
+     "next_cursor": {
+      "state": "ok",
+      "value": "c2"
+     },
+     "next_page": {
+      "state": "ok",
+      "value": 3
+     },
+     "last_page": {
+      "state": "ok",
+      "value": 4
+     },
+     "next_in_scope": {
+      "state": "ok",
+      "value": true
+     }
+    }
+   },
+   {
+    "page": 3,
+    "request": {
+     "cursor": "c2",
+     "page": 3
+    },
+    "attempts": 1,
+    "status": "ok",
+    "keys": [
+     "k21",
+     "k22",
+     "k23",
+     "k24",
+     "k25",
+     "k26",
+     "k27",
+     "k28",
+     "k29",
+     "k30"
+    ],
+    "meta": {
+     "has_more": {
+      "state": "ok",
+      "value": true
+     },
+     "next_cursor": {
+      "state": "ok",
+      "value": "c3"
+     },
+     "next_page": {
+      "state": "ok",
+      "value": 4
+     },
+     "last_page": {
+      "state": "ok",
+      "value": 4
+     },
+     "next_in_scope": {
+      "state": "ok",
+      "value": true
+     }
+    }
+   },
+   {
+    "page": 4,
+    "request": {
+     "cursor": "c3",
+     "page": 4
+    },
+    "attempts": 1,
+    "status": "ok",
+    "keys": [
+     "k31",
+     "k32",
+     "k33",
+     "k34",
+     "k35",
+     "k36",
+     "k37",
+     "k38",
+     "k39"
+    ],
+    "meta": {
+     "has_more": {
+      "state": "ok",
+      "value": false
+     }
+    }
+   }
+  ],
+  "stop": {
+   "kind": "terminal",
+   "page": 4
+  }
+ },
+ "delivery": {
+  "byte_count": 16124
+ },
+ "recorded": {
+  "collection": "EXHAUSTED",
+  "consistency": "NOT_PROVIDED",
+  "delivery": "FITS_BUDGET",
+  "decision": "ALLOW",
+  "reasons": []
+ },
+ "infrastructure": {
+  "evidence_write": "ok"
+ }
+}

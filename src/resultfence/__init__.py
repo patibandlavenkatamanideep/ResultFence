@@ -15,12 +15,13 @@ from .config import ConfigurationError, Limits, Policy
 from .contracts import CursorContract, LinkContract, OffsetContract
 from .delivery import HandoffManifest
 from .evidence import EvidenceSink, EvidenceWriteError, InMemoryEvidenceSink, JsonlEvidenceSink
-from .fence import Allowed, Blocked, HandoffRequired, ResultFence, accept_handoff
+from .fence import Allowed, Blocked, HandoffRequired, RecordsNotDelivered, ResultFence, accept_handoff
 from .model import (
     CheckState,
     CollectionState,
     ConsistencyState,
     Decision,
+    DeliveryMode,
     DeliveryState,
     InvalidBody,
     PageResponse,
@@ -38,6 +39,7 @@ __all__ = [
     "ConsistencyState",
     "CursorContract",
     "Decision",
+    "DeliveryMode",
     "DeliveryState",
     "EvidenceSink",
     "EvidenceWriteError",
@@ -56,6 +58,7 @@ __all__ = [
     "Policy",
     "QueryScope",
     "Reason",
+    "RecordsNotDelivered",
     "ReplayInputError",
     "ReplayResult",
     "ResultFence",

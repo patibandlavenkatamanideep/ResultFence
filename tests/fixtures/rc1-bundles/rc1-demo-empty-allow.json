@@ -1,0 +1,85 @@
+{
+ "bundle_schema": "resultfence.replay.v1",
+ "verifier_version": "0.1.0",
+ "contract": {
+  "style": "cursor",
+  "name": "synthetic-billing.unpaid-invoices",
+  "version": "1",
+  "items_field": "data",
+  "key_field": "id",
+  "key_type": "str",
+  "has_more_field": "has_more",
+  "cursor_source": "field",
+  "next_cursor_field": "next_cursor",
+  "cursor_param": "cursor",
+  "limit_param": "limit",
+  "page_size": 100,
+  "total_field": "total_count",
+  "total_exact_field": null,
+  "snapshot_field": "snapshot",
+  "incomplete_field": null
+ },
+ "policy": {
+  "policy_id": "resultfence.default",
+  "version": "1",
+  "require_total": false,
+  "require_snapshot": false,
+  "require_handoff": false,
+  "expose_counts": true
+ },
+ "limits": {
+  "max_pages": 32,
+  "max_records": 3000,
+  "max_attempts_per_page": 2,
+  "deadline_seconds": 10.0,
+  "max_output_bytes": 1048576,
+  "retry_delay_seconds": 0.05
+ },
+ "run": {
+  "pages": [
+   {
+    "page": 1,
+    "request": {
+     "cursor": null
+    },
+    "attempts": 1,
+    "status": "ok",
+    "keys": [],
+    "meta": {
+     "has_more": {
+      "state": "ok",
+      "value": false
+     },
+     "next_cursor": {
+      "state": "null"
+     },
+     "total": {
+      "state": "ok",
+      "value": 0
+     },
+     "snapshot": {
+      "state": "ok",
+      "value": "s1"
+     }
+    }
+   }
+  ],
+  "stop": {
+   "kind": "terminal",
+   "page": 1
+  }
+ },
+ "delivery": {
+  "byte_count": 176
+ },
+ "recorded": {
+  "collection": "COUNT_MATCHED",
+  "consistency": "SNAPSHOT_VERIFIED",
+  "delivery": "FITS_BUDGET",
+  "decision": "ALLOW",
+  "reasons": []
+ },
+ "infrastructure": {
+  "evidence_write": "ok"
+ }
+}

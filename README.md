@@ -198,7 +198,7 @@ host --stdio--> resultfence mcp serve --stdio--> upstream MCP server
 ```
 
 Each call to a fenced tool collects every page from the upstream tool under its contract, then decides. The host receives one of two results:
-- **ALLOW:** one text block holding exactly the checked payload (`resultfence.payload.v1`).
+- **ALLOW:** one text block holding exactly the checked payload: the records (`resultfence.payload.v1`), or for a [count-only](#count-only-delivery) tool the verified count (`resultfence.count.v1`).
 - **BLOCK:** one text block holding the small `resultfence.block.v1` envelope, with `isError: true` so a host cannot read it as an empty result. The envelope carries no records, cursors or upstream text.
 
 **Pinned protocol and SDK.** The integration is built and tested against MCP Python SDK 2.3.0, installed through the `resultfence[mcp]` extra. The upstream connection is pinned to one protocol revision: `2025-11-25` (through the initialize handshake) or `2026-07-28` (per-request). Startup fails if the upstream negotiates anything else. On 2026-12-06, 2026-07-28 was the newest revision SDK 2.3.0 supports. Towards the host, the server accepts whichever revision the host negotiates; the SDK serves both eras.
@@ -294,6 +294,7 @@ The operator writes the mapping. `resultfence mcp demo-config` prints the demo's
   - `fixed_arguments`.
   - `contract`: `cursor` or `offset`, because MCP results carry no headers.
   - `policy` and `limits`.
+  - `delivery_mode`: `records` (the default) or `count`. See [Count-only delivery](#count-only-delivery).
 
 What the gate checks:
 - **At startup** (startup fails if any check fails):
@@ -332,6 +333,27 @@ from resultfence.mcp_gate import McpGate
 async with McpGate(load_mapping("billing.mcp.json"), sink=JsonlEvidenceSink("evidence.jsonl")) as gate:
     result = await gate.call("unpaid_invoices", {"account": "acct_demo"})   # Allowed or Blocked
 ```
+
+### Count-only delivery
+
+To answer "how many tickets are open?", the model needs the verified count, not the tickets. A tool mapped with `"delivery_mode": "count"` returns only that count. This is the complete text a host received in the offline tests (`tests/test_mcp_count.py`), from a synthetic upstream with 30 open tickets whose text carries an injected instruction:
+
+```json
+{"format":"resultfence.count.v1","decision":"ALLOW","collection":"COUNT_MATCHED","consistency":"NOT_PROVIDED","evidence_id":"ev_8ffcaaa9d7b489bc","count":30}
+```
+
+- **Opt-in, per tool, set by the operator.** The default, `records`, is unchanged. The mode is not a tool argument: the input schema does not list it, and a call that passes `delivery_mode`, or any other undeclared argument, is rejected before anything is fetched.
+- **Nothing from the upstream.** The response holds no records, record text, keys, cursors or upstream text. The gate generates every value in it.
+- **It counts the approved query.** Count-only counts every record the query returns; it does not filter. Put the filter in the approved query, for example `"fixed_arguments": {"state": "open"}`. A host cannot override a fixed argument.
+- **Same checks, same policy.** The pagination, consistency and source-cap checks run first, under the same contract, policy and collection limits. A result that blocks in full-record mode blocks in count-only mode, for the same reasons. The page and record limits are unchanged, so a count never covers more records than a full-record run could collect.
+- **The byte budget still applies**, to the serialized count response.
+- **A count of 0 is not a BLOCK.** A verified empty result returns `"count": 0` with `isError: false`. A failed collection returns the BLOCK envelope, with `isError: true` and no `count` field.
+- **Replay.** A count-only run writes a `resultfence.replay.v2` bundle, which records the delivery mode, the evidence ID and the digest of the response. Replay rebuilds the response from the recorded facts, measures it again and compares the digests. Full-record runs still write `resultfence.replay.v1`, unchanged.
+- **Older builds refuse it.** 0.1.0rc1 rejects a mapping that sets `delivery_mode` as an unknown field, so it never serves records for a tool meant to be count-only. It also refuses `resultfence.replay.v2` bundles as unsupported (exit `5`).
+
+From Python, pass `delivery_mode="count"` to `ResultFence`. `Allowed.records()` then raises `RecordsNotDelivered`.
+
+Count-only narrows what reaches the model. It does not make the count truer than the source: the [limits and blind spots](#limits-and-blind-spots) still apply.
 
 ## Using it
 
@@ -406,9 +428,9 @@ Each result reports four independent fields:
 
 ## Evidence and replay
 
-Every decision is written to the evidence sink before any data is released. If the write fails, the result becomes an `EVIDENCE_WRITE_FAILED` block that carries no evidence ID. The record holds the evidence and call IDs, a keyed (HMAC) scope ID, contract and policy versions, page and attempt summaries, expected, observed and distinct counts, every check as `PASS`, `FAIL`, `UNKNOWN` or `NOT_APPLICABLE`, the reasons, the byte count, the elapsed time, and a list of what was not observed. It never holds raw rows, record keys, cursors, query values, credentials, response bodies or exception messages. A payload digest is added only with `integrity_mode=True`. `JsonlEvidenceSink` appends and fsyncs each record, refuses oversized records, and rotates the file at a size cap. It supports a single writer and makes no multi-process durability claim.
+Every decision is written to the evidence sink before any data is released. If the write fails, the result becomes an `EVIDENCE_WRITE_FAILED` block that carries no evidence ID. The record holds the evidence and call IDs, a keyed (HMAC) scope ID, contract and policy versions, page and attempt summaries, expected, observed and distinct counts, every check as `PASS`, `FAIL`, `UNKNOWN` or `NOT_APPLICABLE`, the reasons, the delivery mode, the byte count, the elapsed time, and a list of what was not observed. It never holds raw rows, record keys, cursors, query values, credentials, response bodies or exception messages. A payload digest is added only with `integrity_mode=True`. `JsonlEvidenceSink` appends and fsyncs each record, refuses oversized records, and rotates the file at a size cap. It supports a single writer and makes no multi-process durability claim.
 
-`resultfence replay-decision BUNDLE` recomputes the verdict from a versioned bundle of normalized facts. In a bundle, keys, cursors and snapshots become ordinal identities (`k1`, `c1`, `s1`) that preserve equality, so no raw value is kept. Exit codes are `0` when the recomputed decision agrees (a reproduced BLOCK counts as agreement), `4` on a mismatch, and `5` for invalid, unsupported or insufficient input, such as an evidence record, which is a summary and not replayable. Replay shows that the decision follows from the recorded facts. It does not show that the facts are true or who produced the bundle.
+`resultfence replay-decision BUNDLE` recomputes the verdict from a versioned bundle of normalized facts. In a bundle, keys, cursors and snapshots become ordinal identities (`k1`, `c1`, `s1`) that preserve equality, so no raw value is kept. Exit codes are `0` when the recomputed decision agrees (a reproduced BLOCK counts as agreement), `4` on a mismatch, and `5` for invalid, unsupported or insufficient input, such as an evidence record, which is a summary and not replayable. Replay shows that the decision follows from the recorded facts. It does not show that the facts are true or who produced the bundle. A full-record bundle records the payload's byte count, because the records themselves are not kept. A count-only bundle lets replay rebuild the response itself (see [Count-only delivery](#count-only-delivery)).
 
 ## Benchmark
 

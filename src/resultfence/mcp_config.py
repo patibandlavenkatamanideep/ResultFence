@@ -19,6 +19,7 @@ from typing import Any, Union
 
 from .config import ConfigurationError, Limits, Policy
 from .contracts import CursorContract, OffsetContract, contract_from_json
+from .model import DeliveryMode
 
 MAPPING_SCHEMA = "resultfence.mcp-mapping.v1"
 SDK_REQUIREMENT = "mcp==2.3.0"
@@ -259,7 +260,13 @@ def result_fields(contract: FencedContract) -> frozenset[str]:
 @dataclass(frozen=True)
 class ToolMapping:
     """One fenced tool: what the host may call, and the single upstream tool
-    it is collected from under a declared contract."""
+    it is collected from under a declared contract.
+
+    ``delivery_mode`` is ``records`` (default: the verified records, verbatim)
+    or ``count`` (only the verified count and gate metadata). It is fixed
+    here, by the operator; it is not a tool argument, so a host cannot switch
+    it per call. Count-only counts every record the approved query returns,
+    so a filter such as ``state=open`` belongs in ``fixed_arguments``."""
 
     name: str
     description: str
@@ -272,6 +279,7 @@ class ToolMapping:
     call_timeout_seconds: float = 5.0
     policy: Policy = field(default_factory=Policy)
     limits: Limits = field(default_factory=Limits)
+    delivery_mode: DeliveryMode = DeliveryMode.RECORDS
 
     def __post_init__(self) -> None:
         _require(isinstance(self.name, str) and bool(_TOOL_NAME.fullmatch(self.name)), "tool names must be 1-64 of A-Z a-z 0-9 _ . -")
@@ -291,6 +299,10 @@ class ToolMapping:
             f"tool {self.name}: MCP results carry no headers, so the contract must be cursor or offset",
         )
         _require(isinstance(self.policy, Policy) and isinstance(self.limits, Limits), f"tool {self.name}: bad policy or limits")
+        try:
+            object.__setattr__(self, "delivery_mode", DeliveryMode(self.delivery_mode))
+        except (TypeError, ValueError):
+            raise ConfigurationError(f"tool {self.name}: delivery_mode must be 'records' or 'count'") from None
         _require(
             not self.policy.require_handoff,
             f"tool {self.name}: require_handoff needs an instrumented recipient, and an MCP host is not one",
@@ -351,7 +363,7 @@ class ToolMapping:
         return {**self.fixed_arguments, **arguments}
 
     def to_json(self) -> dict[str, Any]:
-        return {
+        out = {
             "name": self.name,
             "description": self.description,
             "upstream_tool": self.upstream_tool,
@@ -364,6 +376,11 @@ class ToolMapping:
             "policy": self.policy.to_json(),
             "limits": self.limits.to_json(),
         }
+        # Written only when set, so a full-record mapping reads the same in
+        # 0.1.0rc1, which refuses a count-only one as an unknown field.
+        if self.delivery_mode is not DeliveryMode.RECORDS:
+            out["delivery_mode"] = self.delivery_mode.value
+        return out
 
     @classmethod
     def from_json(cls, data: Any) -> ToolMapping:

@@ -48,7 +48,7 @@ from .config import ConfigurationError
 from .evidence import EvidenceSink
 from .fence import Allowed, Blocked, ResultFence
 from .mcp_config import ArgumentError, McpMapping, ToolMapping, UpstreamServer
-from .model import InvalidBody
+from .model import DeliveryMode, InvalidBody
 
 MAX_TOOL_LIST_PAGES = 20
 
@@ -240,7 +240,13 @@ class FencedTool:
             retryable=mapping.retryable,
         )
         self.fence = ResultFence(
-            source, mapping.contract, sink=sink, policy=mapping.policy, limits=mapping.limits, **fence_options
+            source,
+            mapping.contract,
+            sink=sink,
+            policy=mapping.policy,
+            limits=mapping.limits,
+            delivery_mode=mapping.delivery_mode,
+            **fence_options,
         )
 
     def _fetch(self, request: FetchRequest) -> Any:
@@ -314,8 +320,9 @@ class McpGate:
 
 
 def tool_result(outcome: Allowed | Blocked) -> types.CallToolResult:
-    """ALLOW: the exact checked payload as the only content. BLOCK: the small
-    envelope, flagged ``isError`` so a host cannot read it as an empty result."""
+    """ALLOW: the exact checked payload as the only content (the records, or
+    for a count-only tool the count). BLOCK: the small envelope, flagged
+    ``isError`` so a host cannot read it as an empty result."""
     if isinstance(outcome, Allowed):
         text = outcome.payload.decode("utf-8")
         return types.CallToolResult(content=[types.TextContent(type="text", text=text)], is_error=False)
@@ -329,6 +336,23 @@ def _rejected_arguments(tool: str, problem: str) -> types.CallToolResult:
         separators=(",", ":"),
     )
     return types.CallToolResult(content=[types.TextContent(type="text", text=text)], is_error=True)
+
+
+_INSTRUCTIONS = (
+    "Each tool returns a complete, verified result set or a BLOCK envelope with isError set. "
+    "A BLOCK means no records were released; do not treat it as an empty result."
+)
+_COUNT_INSTRUCTIONS = (
+    "Each tool returns a verified result or a BLOCK envelope with isError set. Full-record tools return "
+    "the complete, verified result set. Count-only tools return its verified count and no records; "
+    "a count of 0 is a verified empty result. A BLOCK means nothing was released; do not treat it as "
+    "an empty result or as a count of 0."
+)
+
+
+def server_instructions(mapping: McpMapping) -> str:
+    counts = any(t.delivery_mode is DeliveryMode.COUNT for t in mapping.tools)
+    return _COUNT_INSTRUCTIONS if counts else _INSTRUCTIONS
 
 
 def build_server(gate: McpGate) -> Server[Any]:
@@ -364,10 +388,7 @@ def build_server(gate: McpGate) -> Server[Any]:
     return Server(
         gate.mapping.server_name,
         version=__version__,
-        instructions=(
-            "Each tool returns a complete, verified result set or a BLOCK envelope with isError set. "
-            "A BLOCK means no records were released; do not treat it as an empty result."
-        ),
+        instructions=server_instructions(gate.mapping),
         lifespan=lifespan,
         on_list_tools=list_tools,
         on_call_tool=call_tool,

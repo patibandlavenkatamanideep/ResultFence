@@ -47,6 +47,14 @@ class DeliveryState(_StrEnum):
     NOT_CHECKED = "NOT_CHECKED"
 
 
+class DeliveryMode(_StrEnum):
+    """What an ALLOW hands over. The operator chooses it when configuring the
+    gate; a caller cannot change it per call."""
+
+    RECORDS = "records"  # default: the verified records, verbatim
+    COUNT = "count"  # opt-in: the verified count and gate metadata, no records
+
+
 class Decision(_StrEnum):
     ALLOW = "ALLOW"
     BLOCK = "BLOCK"
