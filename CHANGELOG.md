@@ -2,7 +2,12 @@
 
 Version numbers follow the package version in `pyproject.toml`.
 
-## Unreleased
+## 0.1.0rc2 (2026-12-22)
+
+The second release candidate. It adds opt-in count-only delivery; the other changes support it. It is experimental and not production-ready.
+- Count-only delivery is tested offline only. No model or host application has used it.
+- No independent user has validated the package yet, and the 30-trial live model benchmark has not been run.
+- Supported: CPython 3.10 to 3.14, tested on Linux and macOS. Windows is not tested.
 
 ### Added
 

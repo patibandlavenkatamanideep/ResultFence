@@ -4,7 +4,7 @@ ResultFence gates paginated, read-only tool results against a declared source co
 
 A tool call can succeed and still return only part of what a decision needs. ResultFence makes that a deterministic, explained `ALLOW` or `BLOCK` at the boundary between the tool and your application. No LLM is part of the gate.
 
-**Status:** `0.1.0rc1`, an experimental release candidate, not production-ready. The core gate is tested on synthetic data. The first external integration reads public GitHub REST list and search endpoints, live or from small recorded fixtures. The first MCP integration fences one mapped read-only tool on an upstream MCP server and was exercised through Claude Code as the host. The installed wheel passed a single Claude Code smoke session; that shows the integration works, not that answers become more reliable. An offline benchmark of ten frozen pagination cases measures what reaches the caller with and without the fence; its 30-trial live model comparison is prepared but not run. No independent user has tried the package yet. See [Validation status and supported environments](#validation-status-and-supported-environments), [Limits and blind spots](#limits-and-blind-spots) and [PROJECT.md](https://github.com/patibandlavenkatamanideep/ResultFence/blob/main/PROJECT.md) for the full spec.
+**Status:** `0.1.0rc2`, an experimental release candidate, not production-ready. The core gate is tested on synthetic data. The first external integration reads public GitHub REST list and search endpoints, live or from small recorded fixtures. The first MCP integration fences one mapped read-only tool on an upstream MCP server and was exercised through Claude Code as the host. The installed wheel passed a single Claude Code smoke session; that shows the integration works, not that answers become more reliable. An offline benchmark of ten frozen pagination cases measures what reaches the caller with and without the fence; its 30-trial live model comparison is prepared but not run. Count-only delivery, new in 0.1.0rc2, has been tested offline only; no model or host application has used it. No independent user has tried the package yet. See [Validation status and supported environments](#validation-status-and-supported-environments), [Limits and blind spots](#limits-and-blind-spots) and [PROJECT.md](https://github.com/patibandlavenkatamanideep/ResultFence/blob/main/PROJECT.md) for the full spec.
 
 ## Quickstart
 
@@ -49,10 +49,10 @@ The environment stays active only in that terminal. In a new terminal, `cd` into
 ```bash
 python3 -m venv .venv                        # Windows: py -3 -m venv .venv
 source .venv/bin/activate                    # Windows: .venv\Scripts\Activate.ps1
-python -m pip install resultfence==0.1.0rc1
+python -m pip install resultfence==0.1.0rc2
 ```
 
-Name the version: once a final release exists, pip prefers it to a release candidate. The Python version and venv notes above apply here too. Steps 2 and 3 then work the same, except that step 3 installs the extra with `python -m pip install "resultfence[mcp]==0.1.0rc1"`.
+Name the version: once a final release exists, pip prefers it to a release candidate. The Python version and venv notes above apply here too. Steps 2 and 3 then work the same, except that step 3 installs the extra with `python -m pip install "resultfence[mcp]==0.1.0rc2"`.
 
 **2. Run the demos.** The commands are the same on every OS:
 
@@ -81,7 +81,7 @@ resultfence mcp demo --scenario page-failure   # BLOCK, exit 3: host -> fenced M
 resultfence mcp demo --scenario healthy        # ALLOW, exit 0
 ```
 
-Without the extra, `resultfence mcp demo` exits 1 with a message that the SDK is missing, and suggests `pip install 'resultfence[mcp]'`. In a clone, use the `pip install -e ".[mcp]"` line above instead. After a PyPI install, use `python -m pip install "resultfence[mcp]==0.1.0rc1"`.
+Without the extra, `resultfence mcp demo` exits 1 with a message that the SDK is missing, and suggests `pip install 'resultfence[mcp]'`. In a clone, use the `pip install -e ".[mcp]"` line above instead. After a PyPI install, use `python -m pip install "resultfence[mcp]==0.1.0rc2"`.
 
 Flags: `--evidence PATH` appends the evidence record to a JSONL file. `--bundle PATH` writes a replay bundle. `--json` prints a machine-readable report.
 
@@ -470,10 +470,10 @@ These numbers describe what reaches the caller, not what a model answers. The li
 
 ## Verification
 
-- **496 tests** cover every acceptance case in the spec. They pass on Python 3.10 through 3.14, with the MCP SDK installed. Without it, 449 pass, and the MCP modules and the benchmark's in-process MCP server tests are skipped. The tests include:
+- **561 tests** cover every acceptance case in the spec. They pass on Python 3.10 through 3.14, with the MCP SDK installed. Without it, 499 pass, and the MCP modules and the benchmark's in-process MCP server tests are skipped. The tests include:
   - The recorded GitHub pages, replayed as recorded and with faults planted into them.
   - The HTTP source, run against a local server through the real `urllib` transport.
-  - 86 MCP tests: the mapping, the gate over real JSON-RPC in memory with both protocol pins, and the full stdio path through child processes, including an upstream that crashes mid-run.
+  - 101 MCP tests: the mapping, the gate over real JSON-RPC in memory with both protocol pins, count-only delivery, and the full stdio path through child processes, including an upstream that crashes mid-run.
   - 90 benchmark tests: the frozen plan and its refusals, all 30 offline trials against hand-written expectations, determinism, replay, the grader on hand-written replies, and the live plan against a fake `claude` binary. No test calls a model.
 - **Generative sweep** (`python tests/sweep.py`, seeded): 1,410 random valid and corrupted page sequences in 47 classes, across cursor, offset and `Link` contracts. Each class has a hand-written expected decision.
   - **0 false allows, 0 false blocks.**
@@ -484,15 +484,16 @@ These numbers describe what reaches the caller, not what a model answers. The li
 
 ## Validation status and supported environments
 
-0.1.0rc1 is an experimental release candidate. It is not production-ready, and its interfaces can still change before 0.1.0.
+0.1.0rc2 is an experimental release candidate. It is not production-ready, and its interfaces can still change before 0.1.0.
 
 What has been checked, all by the maintainer:
 - The test suite and the generative sweep pass on CPython 3.10 to 3.14 in CI (see [Verification](#verification)).
-- The clean-wheel check, the Quickstart from a fresh clone on macOS and Linux, and one Claude Code session against the installed wheel. [docs/release.md](https://github.com/patibandlavenkatamanideep/ResultFence/blob/main/docs/release.md) has the details.
+- The clean-wheel check, the Quickstart from a fresh clone on macOS and Linux, and, before 0.1.0rc1, one Claude Code session against the installed wheel. [docs/release.md](https://github.com/patibandlavenkatamanideep/ResultFence/blob/main/docs/release.md) has the details.
 
 What has not been checked:
 - **Independent user validation is pending.** No one outside the project has installed ResultFence or followed the Quickstart. That trial is planned for after this release.
 - **The 30 live benchmark trials have not been run.** Nothing yet measures whether the fence changes what a model answers. The offline benchmark measures only what reaches the caller.
+- **Count-only delivery has not been used by a model or a host application.** It is tested offline: in process, and over stdio with the MCP Python SDK as the host.
 - **Windows has not been tested.** The package is pure Python, but no test, demo or Quickstart command has run on Windows.
 - **No production workload.** The core gate is tested on synthetic data, and the GitHub integration on public endpoints and recorded fixtures.
 
