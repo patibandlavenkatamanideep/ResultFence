@@ -1,8 +1,24 @@
-# Release candidate: 0.1.0rc1
+# Release candidates: 0.1.0rc1 and 0.1.0rc2
 
-This page lists what had to be true before the first release candidate, 0.1.0rc1, what was checked, how it is released, and what is left to validate after it. A file cannot hold the hash of the package it ships in, so the hashes, the uploads and the tag are recorded here after the release, and in the GitHub release.
+This page lists what had to be true before each release candidate, what was checked, how it is released, and what is left to validate after it. A file cannot hold the hash of the package it ships in, so the hashes, the uploads and the tag are recorded here after each release, and in the GitHub release.
 
-## Release record
+## 0.1.0rc2
+
+0.1.0rc2 adds opt-in count-only delivery ([PR #11](https://github.com/patibandlavenkatamanideep/ResultFence/pull/11)). The package's other changes since 0.1.0rc1 support it: evidence records and replay report the delivery mode, and `mcp serve` adds a sentence to its instructions when a mapping has a count-only tool.
+
+| Gate | Status |
+|---|---|
+| Count-only delivery is on `main` | Done: PR #11, merged on 2026-12-19 |
+| CI passes on `main` | Passed at `515458d`: 12 of 12 jobs ([run 50455243810](https://github.com/patibandlavenkatamanideep/ResultFence/actions/runs/50455243810)). 561 tests pass with the MCP SDK and 499 without it, on Python 3.10 to 3.14. |
+| The release PR sets the version and dates the CHANGELOG | The release PR. CI must pass on its head commit before it merges. |
+| The files are built twice, byte-identical, and checked as for 0.1.0rc1 | From the release PR's head, before it merges; recorded here after the release |
+| Count-only works from the installed files | Checked with the built files: from Python on the packaged GitHub fixtures, and over stdio, with `resultfence mcp serve` fencing the synthetic billing upstream and the MCP Python SDK as the host. The host must get the count and nothing from the upstream, `count: 0` for an empty account, and the BLOCK envelope for a failed page. |
+| Count-only with a model or a host application such as Claude Code | **Not done.** No model calls are planned for this release. |
+| Independent user trial, live benchmark, Windows | **Still not done**, as for 0.1.0rc1 |
+
+It is released by the steps in [Cutting the release](#cutting-the-release), with `0.1.0rc2` and the tag `v0.1.0rc2`. Nothing for 0.1.0rc2 is published yet.
+
+## 0.1.0rc1 release record
 
 The release commit is [`806afdc`](https://github.com/patibandlavenkatamanideep/ResultFence/commit/806afdcf1c1b4e97c79887a780fa863cabe7ce19), which merged PR #9 on 2026-12-14. Its tree is `16b630039fbc4378acc1e054f33776a2c1e240a2`. CI passed there, 12 of 12 jobs ([run 49311403668](https://github.com/patibandlavenkatamanideep/ResultFence/actions/runs/49311403668)).
 
@@ -21,7 +37,7 @@ The release commit is [`806afdc`](https://github.com/patibandlavenkatamanideep/R
 | Tag `v0.1.0rc1` | Created on 2026-12-18. An annotated tag on `806afdc`: [v0.1.0rc1](https://github.com/patibandlavenkatamanideep/ResultFence/tree/v0.1.0rc1). |
 | GitHub release | Published on 2026-12-18 at 17:32 UTC, marked as a pre-release: [ResultFence 0.1.0rc1 (release candidate)](https://github.com/patibandlavenkatamanideep/ResultFence/releases/tag/v0.1.0rc1). It carries both files and `SHA256SUMS`, which match the hashes above. |
 
-## Gates
+## 0.1.0rc1 gates
 
 | Gate | Status |
 |---|---|
@@ -202,6 +218,8 @@ Ask a Python engineer who has never worked on ResultFence to do this on their ow
 Runs by the maintainer or by an AI session do not count as independent. A report is recorded here, separately from the maintainer's own runs. Confirmed problems are fixed in a later release.
 
 ## Cutting the release
+
+The steps as written for 0.1.0rc1. For 0.1.0rc2, read `0.1.0rc2` and `v0.1.0rc2` in their place.
 
 1. The release PR, from `main`:
    - sets `version = "0.1.0rc1"` in `pyproject.toml` and `__version__` in `resultfence/__init__.py`;
