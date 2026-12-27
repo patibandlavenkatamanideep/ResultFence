@@ -1,6 +1,7 @@
 """Evidence: strict recording, privacy minimization, the JSONL sink."""
 
 import json
+import os
 
 import pytest
 
@@ -96,7 +97,8 @@ def test_jsonl_sink_appends_one_line_per_decision(tmp_path):
     run_fence(pages, sink=sink)
     lines = path.read_text(encoding="utf-8").splitlines()
     assert [json.loads(line)["decision"] for line in lines] == ["ALLOW", "BLOCK"]
-    assert oct(path.stat().st_mode & 0o777) == "0o600"
+    if os.name != "nt":  # Windows has no POSIX mode bits; there the file gets its folder's permissions
+        assert oct(path.stat().st_mode & 0o777) == "0o600"
 
 
 def test_jsonl_sink_refuses_oversized_records(tmp_path):

@@ -25,6 +25,8 @@ from benchmarks.harness.runner import compute_trial, run_offline
 ROOT = Path(__file__).resolve().parents[1]
 PLAN = ROOT / "benchmarks" / "pagination-v1" / "plan.json"
 TOOL = "mcp__bench__unpaid_invoices"
+# The live run script is a bash script for macOS and Linux. On Windows, `bash` is WSL's.
+POSIX_BASH = pytest.mark.skipif(os.name == "nt", reason="the live run script runs under bash on macOS and Linux only")
 
 
 @pytest.fixture(scope="module")
@@ -78,7 +80,7 @@ def test_trial_configs_differ_only_in_condition_and_log(live_dir):
         trial = path.stem
         server = json.loads(path.read_text())["mcpServers"]["bench"]
         args = server["args"]
-        assert args[args.index("--calls-log") + 1].endswith(f"results/{trial}.calls.jsonl")
+        assert Path(args[args.index("--calls-log") + 1]).as_posix().endswith(f"results/{trial}.calls.jsonl")
         case = args[args.index("--case") + 1]
         cond = args[args.index("--condition") + 1]
         assert trial.endswith(f"-{case}-{cond}")
@@ -94,7 +96,8 @@ def test_the_run_script_is_marked_not_run_and_is_not_executable(plan, live_dir):
     text = script.read_text()
     assert "STATUS: NOT RUN" in text and plan.sha256 in text
     assert not script.stat().st_mode & (stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
-    assert subprocess.run(["bash", "-n", str(script)], capture_output=True, check=False).returncode == 0
+    if os.name != "nt":  # see POSIX_BASH
+        assert subprocess.run(["bash", "-n", str(script)], capture_output=True, check=False).returncode == 0
     for arg in ("--bare", "--strict-mcp-config", "--allowedTools mcp__bench__unpaid_invoices", "--tools ''",
                 "--max-budget-usd", "--no-session-persistence", "MAX_MCP_OUTPUT_TOKENS=150000"):
         assert arg in text, arg
@@ -136,11 +139,13 @@ APPROVED = {"RESULTFENCE_LIVE_APPROVED": "1", "RF_MODEL": "model-under-test", "R
             "RF_TOTAL_BUDGET_USD": "1.0", "ANTHROPIC_API_KEY": "not-a-key"}
 
 
+@POSIX_BASH
 def test_the_run_script_refuses_without_approval(tmp_path, plan):
     proc, calls, _ = fake_host(tmp_path, plan, "2.1.322")
     assert proc.returncode == 1 and "not approved" in proc.stderr and calls == []
 
 
+@POSIX_BASH
 @pytest.mark.parametrize("missing", ["RF_MODEL", "RF_RUN_BUDGET_USD", "RF_TOTAL_BUDGET_USD", "ANTHROPIC_API_KEY"])
 def test_the_run_script_refuses_without_each_cap(tmp_path, plan, missing):
     env = {k: v for k, v in APPROVED.items() if k != missing}
@@ -148,11 +153,13 @@ def test_the_run_script_refuses_without_each_cap(tmp_path, plan, missing):
     assert proc.returncode != 0 and missing in proc.stderr and calls == []
 
 
+@POSIX_BASH
 def test_the_run_script_refuses_another_host_version(tmp_path, plan):
     proc, calls, _ = fake_host(tmp_path, plan, "2.1.999", **APPROVED)
     assert proc.returncode == 1 and "not the pinned 2.1.322" in proc.stderr and calls == []
 
 
+@POSIX_BASH
 def test_the_run_script_stops_before_the_total_cap(tmp_path, plan):
     proc, calls, out = fake_host(tmp_path, plan, "2.1.322", **APPROVED)
     # 0.0 + 0.5 and 0.4 + 0.5 fit under 1.0; 0.8 + 0.5 could exceed it, so the third trial never starts.
@@ -233,8 +240,8 @@ def test_missing_result_budget_and_errors_are_not_completions():
 def test_collect_and_grade_hand_written_attempts(tmp_path, plan, offline):
     results = tmp_path / "results"
     results.mkdir()
-    c04_raw = (offline / "outputs" / "C04-raw.txt").read_text()
-    c04_fenced = (offline / "outputs" / "C04-fenced.txt").read_text()
+    c04_raw = (offline / "outputs" / "C04-raw.txt").read_text(encoding="utf-8")
+    c04_fenced = (offline / "outputs" / "C04-fenced.txt").read_text(encoding="utf-8")
     attempts = {
         "10-C04-raw": lines(init(), use(1), result_for(1, c04_raw, True), done("Found them.\nANSWER: 1100")),
         "11-C04-metadata": lines(init(), use(1), result_for(1, "?"), done("ANSWER: 2400")),

@@ -2,6 +2,14 @@
 
 Version numbers follow the package version in `pyproject.toml`.
 
+## Unreleased
+
+### Changed
+
+- CI also runs on Windows (`windows-latest`). It runs the test suite on Python 3.10 and 3.14, with and without the `mcp` extra, and the README's PowerShell Quickstart as written. No person has used ResultFence on Windows yet. The package itself is unchanged.
+- `.gitattributes` checks text files out with LF line endings on every OS. Git's CRLF checkout on Windows changed the bytes of the benchmark's frozen plan and fixtures, so the benchmark refused to run from a Windows clone.
+- Tests no longer assume POSIX file modes, `/` in paths, the locale encoding, or that a child Python starts without `SYSTEMROOT`. The live benchmark's run-script tests are skipped on Windows, where the script does not run.
+
 ## 0.1.0rc2 (2026-12-22)
 
 The second release candidate. It adds opt-in count-only delivery; the other changes support it. It is experimental and not production-ready.

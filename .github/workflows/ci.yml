@@ -25,6 +25,56 @@ jobs:
       - run: python -m pip install -e ".[${{ matrix.extras }}]"
       - run: python -m pytest
 
+  windows:
+    name: windows tests (Python ${{ matrix.python }}, ${{ matrix.extras }})
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.10", "3.14"]
+        extras: ["test", "test,mcp"]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -m pip install -e ".[${{ matrix.extras }}]"
+      - run: python -m pytest
+
+  windows-quickstart:
+    name: windows Quickstart (PowerShell, as the README writes it)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: steps 1 to 3 of the Quickstart, with each demo's exit code
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Continue'
+          py -3 --version
+          py -3 -m venv .venv
+          .venv\Scripts\Activate.ps1
+          python -m pip install -e .
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          $fails = 0
+          function Check([int]$want, [string[]]$argv) {
+            $out = & resultfence @argv 2>&1 | Out-String
+            $got = $LASTEXITCODE
+            if ($got -eq $want) { "ok   exit $got  resultfence $argv" }
+            else { "FAIL exit $got, want $want  resultfence $argv"; $out; $script:fails++ }
+          }
+          Check 0 @('demo', '--scenario', 'healthy')
+          Check 3 @('demo', '--scenario', 'page-failure')
+          Check 3 @('demo', '--scenario', 'over-budget')
+          Check 0 @('demo', '--scenario', 'empty')
+          Check 0 @('github', '--fixture', 'markupsafe-tags')
+          Check 3 @('github', '--fixture', 'microsoft-search-cap')
+          Check 1 @('mcp', 'demo', '--scenario', 'page-failure')
+          python -m pip install -e ".[mcp]"
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          Check 3 @('mcp', 'demo', '--scenario', 'page-failure')
+          Check 0 @('mcp', 'demo', '--scenario', 'healthy')
+          exit $fails
+
   benchmark:
     name: offline benchmark, twice
     runs-on: ubuntu-latest
