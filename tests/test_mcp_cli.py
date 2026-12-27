@@ -1,6 +1,7 @@
 """``resultfence mcp`` over real stdio child processes."""
 
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -61,12 +62,19 @@ def test_demo_config_prints_a_loadable_mapping(capsys, tmp_path):
     assert m.tools[0].upstream_tool == "list_invoices"
 
 
+def _minimal_env():
+    env = {"PYTHONPATH": SRC, "PATH": "/usr/bin:/bin"}
+    if os.name == "nt":  # Python cannot start on Windows without SYSTEMROOT
+        env["SYSTEMROOT"] = os.environ["SYSTEMROOT"]
+    return env
+
+
 def _serve(tmp_path, mapping, *, stdin=b""):
     cfg = tmp_path / "mapping.json"
     cfg.write_text(json.dumps(mapping.to_json()))
     return subprocess.run(
         [sys.executable, "-m", "resultfence", "mcp", "serve", "--config", str(cfg), "--evidence", str(tmp_path / "ev.jsonl")],
-        input=stdin, capture_output=True, timeout=60, env={"PYTHONPATH": SRC, "PATH": "/usr/bin:/bin"},
+        input=stdin, capture_output=True, timeout=60, env=_minimal_env(),
     )
 
 
