@@ -9,14 +9,34 @@ This page lists what had to be true before each release candidate, what was chec
 | Gate | Status |
 |---|---|
 | Count-only delivery is on `main` | Done: PR #11, merged on 2026-12-19 |
-| CI passes on `main` | Passed at `515458d`: 12 of 12 jobs ([run 50455243810](https://github.com/patibandlavenkatamanideep/ResultFence/actions/runs/50455243810)). 561 tests pass with the MCP SDK and 499 without it, on Python 3.10 to 3.14. |
-| The release PR sets the version and dates the CHANGELOG | The release PR. CI must pass on its head commit before it merges. |
-| The files are built twice, byte-identical, and checked as for 0.1.0rc1 | From the release PR's head, before it merges; recorded here after the release |
-| Count-only works from the installed files | Checked with the built files: from Python on the packaged GitHub fixtures, and over stdio, with `resultfence mcp serve` fencing the synthetic billing upstream and the MCP Python SDK as the host. The host must get the count and nothing from the upstream, `count: 0` for an empty account, and the BLOCK envelope for a failed page. |
+| CI passes on `main` | Passed at `515458d`: 12 of 12 jobs ([run 50455243810](https://github.com/patibandlavenkatamanideep/ResultFence/actions/runs/50455243810)). Passed again, 12 of 12, on the merged release commit `5b53e0a` ([run 51139940888](https://github.com/patibandlavenkatamanideep/ResultFence/actions/runs/51139940888)). 561 tests pass with the MCP SDK and 499 without it, on Python 3.10 to 3.14. |
+| The release PR sets the version and dates the CHANGELOG | Done: [PR #12](https://github.com/patibandlavenkatamanideep/ResultFence/pull/12), merged on 2026-12-22. All 24 checks passed on its head commit, `5c98cf9`. |
+| The files are built twice, byte-identical, and checked as for 0.1.0rc1 | Done. See the [0.1.0rc2 release record](#010rc2-release-record). |
+| Count-only works from the installed files | Done with the built files: from Python on the packaged GitHub fixtures, and over stdio, with `resultfence mcp serve` fencing the synthetic billing upstream and the MCP Python SDK as the host. The host must get the count and nothing from the upstream, `count: 0` for an empty account, and the BLOCK envelope for a failed page. Passed again after installing from TestPyPI and from PyPI. |
 | Count-only with a model or a host application such as Claude Code | **Not done.** No model calls are planned for this release. |
 | Independent user trial, live benchmark, Windows | **Still not done**, as for 0.1.0rc1 |
 
-It is released by the steps in [Cutting the release](#cutting-the-release), with `0.1.0rc2` and the tag `v0.1.0rc2`. Nothing for 0.1.0rc2 is published yet.
+It was released on 2026-12-27 by the steps in [Cutting the release](#cutting-the-release), with `0.1.0rc2` and the tag `v0.1.0rc2`. The [0.1.0rc2 release record](#010rc2-release-record) has the links.
+
+## 0.1.0rc2 release record
+
+The release commit is [`5b53e0a`](https://github.com/patibandlavenkatamanideep/ResultFence/commit/5b53e0a06a0c3e5b03a225137b39e7da9df451c7), which merged PR #12 on 2026-12-22. Its tree is `8e26641a73199d3055d57840fcd9fe0dfe17f346`. CI passed there, 12 of 12 jobs ([run 51139940888](https://github.com/patibandlavenkatamanideep/ResultFence/actions/runs/51139940888)).
+
+| File | Bytes | SHA-256 |
+|---|---|---|
+| `resultfence-0.1.0rc2-py3-none-any.whl` | 100,060 | `384c4ed7b0cbb1a1fe6738da3814412ba9a1124a0f884a63a066b9ad5dbee89e` |
+| `resultfence-0.1.0rc2.tar.gz` | 215,341 | `697b8725e8bab69f01a45a20df33d3b39a1a1bb6aa669be52f5f8ef6938b2df3` |
+
+- **Builds:** `uv build` with hatchling pinned to 1.33.0, from two separate clones of the release PR's head commit, `5c98cf9`, which has the same tree. The two builds were byte-identical. A rebuild from two fresh clones of `5b53e0a` gave the same hashes.
+- **Checks on these files:** `twine check --strict` and `RESULTFENCE_WHEEL_MCP=1 scripts/check_wheel.sh` passed. The wheel was installed into fresh venvs on Python 3.14 and 3.10, and the sdist into another. The Quickstart demos gave the README's exit codes from each install, and again without network access. Unpacked outside git, the sdist's own tests (561 passed) and benchmark passed.
+- **Count-only from these files:** on Python 3.14 and 3.10, from Python on the packaged GitHub fixtures, and over stdio with `resultfence mcp serve` and the MCP Python SDK as the host. The stdio check passed again without network access.
+
+| Where | Status |
+|---|---|
+| TestPyPI | Published. Uploaded on 2026-12-27 at 04:12 UTC: [test.pypi.org/project/resultfence/0.1.0rc2](https://test.pypi.org/project/resultfence/0.1.0rc2/). TestPyPI serves the hashes above. Installed from TestPyPI into a fresh Python 3.14 venv, every file matched the wheel, and each demo gave the exit code the README states. With the MCP SDK added, both count-only checks passed. |
+| PyPI | Published. Uploaded on 2026-12-27 at 07:23 UTC: [pypi.org/project/resultfence/0.1.0rc2](https://pypi.org/project/resultfence/0.1.0rc2/). PyPI serves the hashes above. Installed from PyPI into a fresh Python 3.14 venv, every file matched the wheel, and each demo gave the exit code the README states, before and after installing the `mcp` extra. With the extra, both count-only checks passed. |
+| Tag `v0.1.0rc2` | Created on 2026-12-27. An annotated tag on `5b53e0a`: [v0.1.0rc2](https://github.com/patibandlavenkatamanideep/ResultFence/tree/v0.1.0rc2). |
+| GitHub release | Published on 2026-12-27 at 07:25 UTC, marked as a pre-release: [ResultFence 0.1.0rc2 (release candidate)](https://github.com/patibandlavenkatamanideep/ResultFence/releases/tag/v0.1.0rc2). It carries both files and `SHA256SUMS`, which match the hashes above. |
 
 ## 0.1.0rc1 release record
 
