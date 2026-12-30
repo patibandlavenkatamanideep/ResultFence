@@ -16,3 +16,5 @@ resultfence-evidence*.jsonl*
 !.env.example
 .pypirc
 .claude/settings.local.json
+# the MCP Inspector that CI installs for .github/inspector/check.py
+node_modules/

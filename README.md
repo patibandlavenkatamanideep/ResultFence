@@ -480,6 +480,7 @@ These numbers describe what reaches the caller, not what a model answers. The li
   - 210 correct allows and 1,020 correct blocks.
   - **180 blind spots**, counted as such and not as passes. These are the self-consistent faults below, where an ALLOW is correct under the contract but wrong against ground truth.
 - **Clean-wheel check** (`scripts/check_wheel.sh [python]`): builds the wheel and installs it into a fresh venv outside the repo. From there, with no network, it runs every demo scenario, the three packaged GitHub fixtures and the replay checks. It also checks that `resultfence mcp` without the SDK prints the install hint. Passes on Python 3.10 (with pip 23.0.1 and no `uv`), 3.11 and 3.14. With `RESULTFENCE_WHEEL_MCP=1`, it also installs the wheel with its `[mcp]` extra into a second fresh venv, which downloads the pinned SDK, and runs the MCP demo from there. That step passed on Python 3.11.
+- **A second MCP client** (`.github/inspector/check.py`, run in CI): the MCP Inspector CLI 2.21.0, which is built on the MCP TypeScript SDK, starts `resultfence mcp serve` over stdio and calls the demo tool in full-record and count-only modes. Its 21 checks cover the tool list and input schema, with the Inspector's `--strict` schema checks; ALLOW, empty, BLOCK and over-budget results; arguments rejected before any fetch; and the evidence records. On 2026-12-29 the published 0.1.0rc2 wheel from PyPI passed the same 21 checks on macOS, with networking denied.
 - **Claude Code against the installed wheel:** one smoke session passed on 2026-12-12 (see [Named host: Claude Code](#named-host-claude-code)). It checks the integration and is not a benchmark result.
 
 ## Validation status and supported environments
@@ -489,12 +490,13 @@ These numbers describe what reaches the caller, not what a model answers. The li
 What has been checked, all by the maintainer:
 - The test suite and the generative sweep pass in CI: on Ubuntu with CPython 3.10 to 3.14, and on Windows with 3.10 and 3.14 (see [Verification](#verification)).
 - The clean-wheel check, the Quickstart from a fresh clone on macOS and Linux, and, before 0.1.0rc1, one Claude Code session against the installed wheel. [docs/release.md](https://github.com/patibandlavenkatamanideep/ResultFence/blob/main/docs/release.md) has the details.
+- The MCP server with a second client, the MCP Inspector CLI: in CI, and against the published 0.1.0rc2 wheel (see [Verification](#verification)).
 - In CI on Windows, the Quickstart's PowerShell commands as written, through the MCP demos, with each demo's exit code. There, `py -3` picked Python 3.15.3, which is newer than the versions listed below.
 
 What has not been checked:
 - **Independent user validation is pending.** No one outside the project has installed ResultFence or followed the Quickstart. That trial is planned for after this release.
 - **The 30 live benchmark trials have not been run.** Nothing yet measures whether the fence changes what a model answers. The offline benchmark measures only what reaches the caller.
-- **Count-only delivery has not been used by a model or a host application.** It is tested offline: in process, and over stdio with the MCP Python SDK as the host.
+- **Count-only delivery has not been used by a model or a host application.** It is tested offline: in process, and over stdio with two clients, the MCP Python SDK and the MCP Inspector CLI. Neither is a model or a host application such as Claude Code.
 - **Windows is tested in CI only.** No person has run ResultFence on Windows. There, the evidence file is not limited to its owner, and the live benchmark's run script, a bash script, does not run.
 - **No production workload.** The core gate is tested on synthetic data, and the GitHub integration on public endpoints and recorded fixtures.
 
@@ -506,7 +508,7 @@ What has not been checked:
 | Windows | Tested in CI only, on GitHub's `windows-latest` (x86_64): the test suite on Python 3.10 and 3.14, and the PowerShell Quickstart. `JsonlEvidenceSink` creates its file readable only by its owner on macOS and Linux; on Windows the file gets its folder's permissions. The live benchmark's run script needs bash on macOS or Linux. |
 | Other Python implementations, such as PyPy | Not tested. |
 | Runtime dependencies | None for the core. The `mcp` extra pins MCP Python SDK 2.3.0. |
-| MCP | Upstream servers over stdio only, at protocol revision `2025-11-25` or `2026-07-28`. Claude Code 2.1.322 is the only host tried. |
+| MCP | Upstream servers over stdio only, at protocol revision `2025-11-25` or `2026-07-28`. Claude Code 2.1.322 is the only host tried. The MCP Inspector CLI 2.21.0 is tested as a client in CI. |
 | GitHub REST | API version `2022-11-28`, with the endpoints listed under [A real source: GitHub REST](#a-real-source-github-rest). |
 
 ## Limits and blind spots
