@@ -470,7 +470,7 @@ These numbers describe what reaches the caller, not what a model answers. The li
 
 ## Verification
 
-- **561 tests** cover every acceptance case in the spec. They pass on Python 3.10 through 3.14, with the MCP SDK installed. Without it, 499 pass, and the MCP modules and the benchmark's in-process MCP server tests are skipped. On Windows, CI runs them on Python 3.10 and 3.14: 554 pass with the MCP SDK and 492 without it. The seven tests that run the live benchmark's bash script are skipped there. The tests include:
+- **561 tests** cover every acceptance case in the spec. They pass on Python 3.10 through 3.15, with the MCP SDK installed. Without it, 499 pass, and the MCP modules and the benchmark's in-process MCP server tests are skipped. On Windows, CI runs them on Python 3.10, 3.14 and 3.15: 554 pass with the MCP SDK and 492 without it. The seven tests that run the live benchmark's bash script are skipped there. The tests include:
   - The recorded GitHub pages, replayed as recorded and with faults planted into them.
   - The HTTP source, run against a local server through the real `urllib` transport.
   - 101 MCP tests: the mapping, the gate over real JSON-RPC in memory with both protocol pins, count-only delivery, and the full stdio path through child processes, including an upstream that crashes mid-run.
@@ -488,10 +488,10 @@ These numbers describe what reaches the caller, not what a model answers. The li
 0.1.0rc2 is an experimental release candidate. It is not production-ready, and its interfaces can still change before 0.1.0.
 
 What has been checked, all by the maintainer:
-- The test suite and the generative sweep pass in CI: on Ubuntu with CPython 3.10 to 3.14, and on Windows with 3.10 and 3.14 (see [Verification](#verification)).
+- The test suite and the generative sweep pass in CI: on Ubuntu with CPython 3.10 to 3.15, and on Windows with 3.10, 3.14 and 3.15 (see [Verification](#verification)).
 - The clean-wheel check, the Quickstart from a fresh clone on macOS and Linux, and, before 0.1.0rc1, one Claude Code session against the installed wheel. [docs/release.md](https://github.com/patibandlavenkatamanideep/ResultFence/blob/main/docs/release.md) has the details.
 - The MCP server with a second client, the MCP Inspector CLI: in CI, and against the published 0.1.0rc2 wheel (see [Verification](#verification)).
-- In CI on Windows, the Quickstart's PowerShell commands as written, through the MCP demos, with each demo's exit code. There, `py -3` picked Python 3.15.3, which is newer than the versions listed below.
+- In CI on Windows, the Quickstart's PowerShell commands as written, through the MCP demos, with each demo's exit code. There, `py -3` picked Python 3.15.3.
 
 What has not been checked:
 - **Independent user validation is pending.** No one outside the project has installed ResultFence or followed the Quickstart. That trial is planned for after this release.
@@ -502,10 +502,10 @@ What has not been checked:
 
 | Environment | Status |
 |---|---|
-| CPython 3.10, 3.11, 3.12, 3.13 and 3.14 | Supported. The full test suite runs on each in CI on Ubuntu (x86_64), and on 3.10 and 3.14 on Windows. |
+| CPython 3.10, 3.11, 3.12, 3.13, 3.14 and 3.15 | Supported. The full test suite runs on each in CI on Ubuntu (x86_64), and on 3.10, 3.14 and 3.15 on Windows. |
 | Linux | Tested: CI on Ubuntu, and the Quickstart in an Ubuntu 24.04 container (arm64). |
 | macOS | Tested by the maintainer: the Quickstart and the clean-wheel check on macOS 26 (arm64). |
-| Windows | Tested in CI only, on GitHub's `windows-latest` (x86_64): the test suite on Python 3.10 and 3.14, and the PowerShell Quickstart. `JsonlEvidenceSink` creates its file readable only by its owner on macOS and Linux; on Windows the file gets its folder's permissions. The live benchmark's run script needs bash on macOS or Linux. |
+| Windows | Tested in CI only, on GitHub's `windows-latest` (x86_64): the test suite on Python 3.10, 3.14 and 3.15, and the PowerShell Quickstart. `JsonlEvidenceSink` creates its file readable only by its owner on macOS and Linux; on Windows the file gets its folder's permissions. The live benchmark's run script needs bash on macOS or Linux. |
 | Other Python implementations, such as PyPy | Not tested. |
 | Runtime dependencies | None for the core. The `mcp` extra pins MCP Python SDK 2.3.0. |
 | MCP | Upstream servers over stdio only, at protocol revision `2025-11-25` or `2026-07-28`. Claude Code 2.1.322 is the only host tried. The MCP Inspector CLI 2.21.0 is tested as a client in CI. |
