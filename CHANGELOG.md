@@ -10,6 +10,7 @@ Version numbers follow the package version in `pyproject.toml`.
 - CI also checks the MCP server with a second client: the MCP Inspector CLI 2.21.0, built on the MCP TypeScript SDK and pinned by a lockfile under `.github/inspector/`. Over stdio, it calls the demo tool in full-record and count-only modes. The package itself is unchanged.
 - `.gitattributes` checks text files out with LF line endings on every OS. Git's CRLF checkout on Windows changed the bytes of the benchmark's frozen plan and fixtures, so the benchmark refused to run from a Windows clone.
 - Tests no longer assume POSIX file modes, `/` in paths, the locale encoding, or that a child Python starts without `SYSTEMROOT`. The live benchmark's run-script tests are skipped on Windows, where the script does not run.
+- CI also tests Python 3.15, on Ubuntu and on Windows, with and without the `mcp` extra. On 3.15.3 the suite passes as it does on 3.14. The Python classifiers now list 3.15 too; the published 0.1.0rc2 metadata still lists 3.10 to 3.14.
 
 ## 0.1.0rc2 (2026-12-22)
 
