@@ -8,6 +8,10 @@ Version numbers follow the package version in `pyproject.toml`.
 
 - **The live benchmark ran once**, on 2026-12-31: the 30 pagination-v1 trials, with Claude Sonnet 5.5 through Claude Code 2.1.322, for $0.24. The sanitized raw traces, grades and the scripts that ran them are in `benchmarks/live-results/pagination-v1/2026-12-31-claude-sonnet-5-5/`, and [docs/benchmark.md](docs/benchmark.md#live-results-2026-12-31-claude-sonnet-55) has the results. One run with one model illustrates and does not measure. The package itself is unchanged.
 
+### Fixed
+
+- The live benchmark's collector recognizes the notice Claude Code 2.1.322 writes when it saves a large tool result to a file (`<persisted-output>` … `Full output saved to:`), and labels that delivery `file_offload`. In the 2026-12-31 run it labelled C08's two offloaded results `unknown`. Grades do not depend on the label and are unchanged.
+
 ### Changed
 
 - CI also runs on Windows (`windows-latest`). It runs the test suite on Python 3.10 and 3.14, with and without the `mcp` extra, and the README's PowerShell Quickstart as written. No person has used ResultFence on Windows yet. The package itself is unchanged.

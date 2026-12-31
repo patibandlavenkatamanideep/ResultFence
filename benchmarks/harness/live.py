@@ -24,7 +24,12 @@ from . import HARNESS_VERSION
 from .grader import grade_for_case, summarize
 from .plan import Plan
 
-OFFLOAD = re.compile(r"exceeds maximum allowed tokens\. Output has been saved to")
+# Claude Code's notice that it saved a tool result to a file instead of showing it. The first form is from
+# its documentation; Claude Code 2.1.322 wrote the second, at the start of the text, in the 2026-12-31 run.
+OFFLOAD = re.compile(
+    r"exceeds maximum allowed tokens\. Output has been saved to"
+    r"|\A<persisted-output>\s*Output too large \([^)]*\)\. Full output saved to: "
+)
 SEED_NOTE = "not exposed by the host"
 
 
