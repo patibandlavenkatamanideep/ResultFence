@@ -1,4 +1,4 @@
-"""The live comparison: prepared, not run.
+"""The live comparison: its plan, trial server, collector and grader.
 
 ``write_live_plan`` writes everything one live run needs without calling a
 model: the prompts (identical across conditions), one MCP config per trial,
