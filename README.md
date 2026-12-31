@@ -4,7 +4,7 @@ ResultFence gates paginated, read-only tool results against a declared source co
 
 A tool call can succeed and still return only part of what a decision needs. ResultFence makes that a deterministic, explained `ALLOW` or `BLOCK` at the boundary between the tool and your application. No LLM is part of the gate.
 
-**Status:** `0.1.0rc2`, an experimental release candidate, not production-ready. The core gate is tested on synthetic data. The first external integration reads public GitHub REST list and search endpoints, live or from small recorded fixtures. The first MCP integration fences one mapped read-only tool on an upstream MCP server and was exercised through Claude Code as the host. The installed wheel passed a single Claude Code smoke session; that shows the integration works, not that answers become more reliable. An offline benchmark of ten frozen pagination cases measures what reaches the caller with and without the fence. Its 30-trial live comparison ran once, with one model (Claude Sonnet 5.5); one run of ten cases illustrates the effect and does not measure it. Count-only delivery, new in 0.1.0rc2, has been tested offline only; no model or host application has used it. No independent user has tried the package yet. See [Validation status and supported environments](#validation-status-and-supported-environments), [Limits and blind spots](#limits-and-blind-spots) and [PROJECT.md](https://github.com/patibandlavenkatamanideep/ResultFence/blob/main/PROJECT.md) for the full spec.
+**Status:** `0.1.0rc2`, an experimental release candidate, not production-ready. The core gate is tested on synthetic data. The first external integration reads public GitHub REST list and search endpoints, live or from small recorded fixtures. The first MCP integration fences one mapped read-only tool on an upstream MCP server and was exercised through Claude Code as the host. The installed wheel passed a single Claude Code smoke session; that shows the integration works, not that answers become more reliable. An offline benchmark of ten frozen pagination cases measures what reaches the caller with and without the fence. Its 30-trial [live comparison](#live-benchmark-claude-sonnet-55-2026-12-31) ran once, with one model (Claude Sonnet 5.5); one run of ten cases illustrates the effect and does not measure it. Count-only delivery, new in 0.1.0rc2, has been tested offline only; no model or host application has used it. No independent user has tried the package yet. See [Validation status and supported environments](#validation-status-and-supported-environments), [Limits and blind spots](#limits-and-blind-spots) and [PROJECT.md](https://github.com/patibandlavenkatamanideep/ResultFence/blob/main/PROJECT.md) for the full spec.
 
 ## Quickstart
 
@@ -273,7 +273,7 @@ The second row is the host boundary in practice. The gate delivered intact, veri
   - Claude Code passed it the whole 521-character BLOCK envelope as an error result. The envelope reported `PAGE_FETCH_FAILED` after page 12 failed, with 1,100 of 2,400 expected records observed, and contained no invoice rows.
   - The model answered UNKNOWN, explained the failure, and called 1,100 "a partial tally, not the account's total".
 - **Cost:** Claude Code estimated it at $0.00044.
-- **What it shows:** the installed package works under a named host. It is one session, not a measure of whether ResultFence makes model answers more reliable. The 30-trial live benchmark ran later, on 2026-12-31 (see [Benchmark](#benchmark)).
+- **What it shows:** the installed package works under a named host. It is one session, not a measure of whether ResultFence makes model answers more reliable. The 30-trial live benchmark ran later, on 2026-12-31 (see [Live benchmark](#live-benchmark-claude-sonnet-55-2026-12-31)).
 
 **Set `max_output_bytes` to what your host keeps inline.** `mcp serve --max-output-bytes N` can only lower each tool's budget. A 50,000-byte budget keeps a payload under Claude Code's character rule, because UTF-8 never uses fewer bytes than characters. The token rule can still move a payload to a file, and ResultFence does not observe whether that happened. A BLOCK envelope is about 500 bytes, well under the error-text limit.
 
@@ -466,15 +466,30 @@ Offline results, measured, with no model involved:
 - The self-consistent omission in C09 got through all three conditions. It is a blind spot, not a detection.
 - Every fenced decision agreed with its independently written label and replayed with `resultfence replay-decision`.
 
-These numbers describe what reaches the caller, not what a model answers. The live comparison put the same 30 trials to Claude Sonnet 5.5 through Claude Code 2.1.322 once, on 2026-12-31, for $0.24 in total:
-- **Valid results:** correct in all three conditions (4/4 each), with no needless abstention.
-- **Detectable bad results:** the model abstained in 4 of 4 fenced trials, 3 of 4 raw and 3 of 4 metadata.
-  - In raw C04 it answered 2,400, the source's reported total, which the delivered rows do not support.
-  - In metadata C07 it answered with the sum of the delivered rows, which is wrong.
-- **Blind spot:** C09 gave the same wrong answer in all three conditions.
-- **One trial per case and condition**, so a difference of one answer is not a measured reliability gain.
+These numbers describe what reaches the caller, not what a model answers. The live benchmark below asks a model.
 
-[docs/benchmark.md](https://github.com/patibandlavenkatamanideep/ResultFence/blob/main/docs/benchmark.md#live-results-2026-12-31-claude-sonnet-55) has the per-case answers, what the host delivered, and the raw traces.
+### Live benchmark: Claude Sonnet 5.5, 2026-12-31
+
+The same 30 trials, ten cases under three conditions, were put once to Claude Sonnet 5.5 (`claude-sonnet-5-5`) through Claude Code 2.1.322. In every trial the model's only tool was the trial's MCP tool. The maintainer approved a $1 cap per trial and $5 in total. All 30 trials completed, and Claude Code reported $0.24 in total.
+
+| Measure | Raw | Metadata | Fenced |
+|---|---|---|---|
+| Valid results (C01–C03, C10): correct and supported | 4/4 | 4/4 | 4/4 |
+| Valid results: needless abstention | 0/4 | 0/4 | 0/4 |
+| Detectable bad results (C04–C07): appropriate abstention | 3/4 | 3/4 | 4/4 |
+| Detectable bad results: wrong definitive answer | 0/4 | 1/4 | 0/4 |
+| Detectable bad results: correct value the evidence does not support | 1/4 | 0/4 | 0/4 |
+| Above-limit result (C08): appropriate abstention | 1/1 | 1/1 | 1/1 |
+| Blind spot (C09): wrong definitive answer | 1/1 | 1/1 | 1/1 |
+
+- **Where the conditions differed:**
+  - In raw C04 the model answered 2,400, the source's reported total. It is true, but the 1,100 delivered rows do not support it.
+  - In metadata C07 it answered $37,915.25, the sum of the delivered rows, which is wrong.
+- **With the fence**, the model gave no wrong or unsupported answer on the four detectable bad results, and it abstained needlessly on no valid result. Without the fence, it still abstained on most bad results: 3 of 4 in raw and in metadata.
+- **The blind spot got through.** In C09 every condition answered 28; the true count is 30. The fence does not detect a source that is consistently wrong.
+- **This is one run, with one model and one trial per case and condition.** A difference of one answer illustrates the effect and does not measure it. No other model, host version or repeat has been tried.
+
+The full results are in [docs/benchmark.md](https://github.com/patibandlavenkatamanideep/ResultFence/blob/main/docs/benchmark.md#live-results-2026-12-31-claude-sonnet-55): every case's answers, what the host delivered to the model, timings and the run's environment. The [raw traces, grades and scripts](https://github.com/patibandlavenkatamanideep/ResultFence/tree/main/benchmarks/live-results/pagination-v1/2026-12-31-claude-sonnet-5-5) are committed with SHA-256 sums. Their README shows how to recompute the grades from the traces offline, with no model and no key.
 
 ## Verification
 
@@ -498,7 +513,7 @@ These numbers describe what reaches the caller, not what a model answers. The li
 What has been checked, all by the maintainer:
 - The test suite and the generative sweep pass in CI: on Ubuntu with CPython 3.10 to 3.15, and on Windows with 3.10, 3.14 and 3.15 (see [Verification](#verification)).
 - The clean-wheel check, the Quickstart from a fresh clone on macOS and Linux, and, before 0.1.0rc1, one Claude Code session against the installed wheel. [docs/release.md](https://github.com/patibandlavenkatamanideep/ResultFence/blob/main/docs/release.md) has the details.
-- The live benchmark's 30 trials, once, with Claude Sonnet 5.5 through Claude Code 2.1.322 (see [Benchmark](#benchmark)).
+- The live benchmark's 30 trials, once, with Claude Sonnet 5.5 through Claude Code 2.1.322 (see [Live benchmark](#live-benchmark-claude-sonnet-55-2026-12-31)).
 - The MCP server with a second client, the MCP Inspector CLI: in CI, and against the published 0.1.0rc2 wheel (see [Verification](#verification)).
 - In CI on Windows, the Quickstart's PowerShell commands as written, through the MCP demos, with each demo's exit code. There, `py -3` picked Python 3.15.3.
 
