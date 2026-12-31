@@ -25,7 +25,7 @@
 - **Where it fits:** a Python library, a command line tool, and an MCP server that fences the tools of another MCP server. A source for GitHub's REST API is built in.
 - **Offline benchmark:** the fence withheld 4 of 4 detectable bad results and delivered 4 of 4 healthy ones. Without it, all 4 bad results reached the caller.
 - **One live run, with Claude Sonnet 5.5:** with the fence, the model gave no wrong or unsupported answer on the bad results. Without it, it gave one when shown the raw rows, and one when also shown the pagination facts. One run illustrates the effect; it does not measure it.
-- **Status:** `0.1.0rc2`, an experimental release candidate, tested on synthetic data. Not production-ready.
+- **Status:** `0.1.0rc3`, an experimental release candidate, tested on synthetic data. Not production-ready.
 
 ---
 
@@ -125,10 +125,10 @@ The environment stays active only in that terminal. In a new terminal, `cd` into
 ```bash
 python3 -m venv .venv                        # Windows: py -3 -m venv .venv
 source .venv/bin/activate                    # Windows: .venv\Scripts\Activate.ps1
-python -m pip install resultfence==0.1.0rc2
+python -m pip install resultfence==0.1.0rc3
 ```
 
-Name the version: once a final release exists, pip prefers it to a release candidate. Steps 2 and 3 then work the same, except that step 3 installs the extra with `python -m pip install "resultfence[mcp]==0.1.0rc2"`.
+Name the version: once a final release exists, pip prefers it to a release candidate. Steps 2 and 3 then work the same, except that step 3 installs the extra with `python -m pip install "resultfence[mcp]==0.1.0rc3"`.
 
 </details>
 
@@ -322,7 +322,7 @@ The same 30 trials were put once to Claude Sonnet 5.5 (`claude-sonnet-5-5`) thro
 
 ## Known limitations
 
-- **An experimental release candidate.** `0.1.0rc2` is not production-ready, and its interfaces can still change before 0.1.0. The core gate is tested on synthetic data, and the GitHub integration on public endpoints and recorded fixtures.
+- **An experimental release candidate.** `0.1.0rc3` is not production-ready, and its interfaces can still change before 0.1.0. The core gate is tested on synthetic data, and the GitHub integration on public endpoints and recorded fixtures.
 - **A consistently wrong source passes.** A source that drops records and reports a matching total gets an ALLOW. Catching it needs a second source to reconcile against, which is not built.
 - **Complete is not the same as correct.** ResultFence says nothing about whether records are accurate, fresh or permitted, and an ALLOW is not approval to act. In full-record mode, record text is delivered verbatim; it is not scanned for embedded instructions.
 - **Delivery is checked before handover.** Whether the host then put every byte into the model's prompt is not observed.

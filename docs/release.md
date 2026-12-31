@@ -1,6 +1,20 @@
-# Release candidates: 0.1.0rc1 and 0.1.0rc2
+# Release candidates: 0.1.0rc1 to 0.1.0rc3
 
 This page lists what had to be true before each release candidate, what was checked, how it is released, and what is left to validate after it. A file cannot hold the hash of the package it ships in, so the hashes, the uploads and the tag are recorded here after each release, and in the GitHub release.
+
+## 0.1.0rc3
+
+0.1.0rc3 publishes what changed after 0.1.0rc2, none of it in the package's code: the rewritten README and its new docs pages, the live benchmark's results ([benchmark.md](benchmark.md#live-results-2026-12-31-claude-sonnet-55)), and CI on Windows and on Python 3.15. The one change to the installed package's metadata is the Python 3.15 classifier. On PyPI, 0.1.0rc2's README still says the live comparison has not run.
+
+| Gate | Status |
+|---|---|
+| The changes are on `main` | PRs #14 to #20 are merged. The README rewrite, [PR #21](https://github.com/patibandlavenkatamanideep/ResultFence/pull/21), must merge before this release PR. |
+| CI passes on `main` | Passed at `bfdb188`: 22 of 22 jobs ([run 53014503562](https://github.com/patibandlavenkatamanideep/ResultFence/actions/runs/53014503562)). 563 tests pass with the MCP SDK and 501 without it, on Python 3.10 to 3.15; on Windows, 556 and 494. |
+| The package code is unchanged since 0.1.0rc2 | Checked: against `v0.1.0rc2`, nothing under `src/` changes except `__version__`, and `pyproject.toml` changes only the version and one added classifier. |
+| The release PR sets the version and dates the CHANGELOG | This PR |
+| The files are built twice, byte-identical, and checked as for 0.1.0rc2 | To do, on this PR's head commit once its CI passes |
+| Count-only with a model or a host application such as Claude Code | **Not done.** No model calls are planned for this release. |
+| Independent user trial, and Windows by a person | **Not done.** The live benchmark ran once, with one model, before this release. |
 
 ## 0.1.0rc2
 
@@ -239,7 +253,7 @@ Runs by the maintainer or by an AI session do not count as independent. A report
 
 ## Cutting the release
 
-The steps as written for 0.1.0rc1. For 0.1.0rc2, read `0.1.0rc2` and `v0.1.0rc2` in their place.
+The steps as written for 0.1.0rc1. For a later release, read its version and tag, such as `0.1.0rc3` and `v0.1.0rc3`, in their place.
 
 1. The release PR, from `main`:
    - sets `version = "0.1.0rc1"` in `pyproject.toml` and `__version__` in `resultfence/__init__.py`;

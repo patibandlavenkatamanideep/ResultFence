@@ -19,7 +19,7 @@ What has been tested and how, where ResultFence is supported, and what it cannot
 
 ## Validation status and supported environments
 
-0.1.0rc2 is an experimental release candidate. It is not production-ready, and its interfaces can still change before 0.1.0.
+0.1.0rc3 is an experimental release candidate. It is not production-ready, and its interfaces can still change before 0.1.0.
 
 What has been checked, all by the maintainer:
 - The test suite and the generative sweep pass in CI: on Ubuntu with CPython 3.10 to 3.15, and on Windows with 3.10, 3.14 and 3.15 (see [Verification](#verification)).

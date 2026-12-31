@@ -2,7 +2,13 @@
 
 Version numbers follow the package version in `pyproject.toml`.
 
-## Unreleased
+## 0.1.0rc3 (2026-12-31)
+
+The third release candidate. The package's code is unchanged from 0.1.0rc2 apart from the Python 3.15 classifier. It brings the rewritten README, the new docs pages and the live benchmark's results to PyPI, where 0.1.0rc2's README still says the live comparison has not run. It is experimental and not production-ready.
+- The 30-trial live benchmark has run once, with one model. One run illustrates the effect and does not measure it.
+- Count-only delivery is tested offline only. No model or host application has used it.
+- No independent user has validated the package yet.
+- Supported: CPython 3.10 to 3.15, tested on Linux and macOS, and on Windows in CI only.
 
 ### Added
 
