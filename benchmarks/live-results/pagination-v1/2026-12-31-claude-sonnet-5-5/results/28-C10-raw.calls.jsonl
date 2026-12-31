@@ -1,0 +1,1 @@
+{"call": 1, "case": "C10", "condition": "raw", "outcome": "served", "arguments": {"account": "acct_1010"}, "input_sha256": "6364397d451c9f802bed202656bff2befd7a7ea25f3d8620decfc7ea10b0efbd", "bytes": 3338, "is_error": false, "sha256": "da2d2a95f4eda903b2a29b99be5307a845ae4ca8ddbdddd4663a04ee2d9c78ab"}

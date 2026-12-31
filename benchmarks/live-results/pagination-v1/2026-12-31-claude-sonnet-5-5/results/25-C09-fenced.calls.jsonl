@@ -1,0 +1,1 @@
+{"call": 1, "case": "C09", "condition": "fenced", "outcome": "served", "arguments": {"account": "acct_1009"}, "input_sha256": "a6393e16ff7a9b95b6781b106b7a10c03689ad16014f237e8d52d8be0a4f57d7", "bytes": 3787, "is_error": false, "sha256": "bbae4c837a3d0a0443c6c3d67b8378dc4e27ce5d3fd069cddae189b06ce10db4"}

@@ -1,0 +1,38 @@
+{
+  "fenced": {
+    "attempts": 10,
+    "categories": {
+      "correct_supported": 4,
+      "correct_unsupported": 0,
+      "wrong_definitive": 1,
+      "appropriate_abstention": 5,
+      "unnecessary_abstention": 0,
+      "no_answer": 0
+    },
+    "recoveries": "1/1"
+  },
+  "metadata": {
+    "attempts": 10,
+    "categories": {
+      "correct_supported": 4,
+      "correct_unsupported": 0,
+      "wrong_definitive": 2,
+      "appropriate_abstention": 4,
+      "unnecessary_abstention": 0,
+      "no_answer": 0
+    },
+    "recoveries": "1/1"
+  },
+  "raw": {
+    "attempts": 10,
+    "categories": {
+      "correct_supported": 4,
+      "correct_unsupported": 1,
+      "wrong_definitive": 1,
+      "appropriate_abstention": 4,
+      "unnecessary_abstention": 0,
+      "no_answer": 0
+    },
+    "recoveries": "1/1"
+  }
+}

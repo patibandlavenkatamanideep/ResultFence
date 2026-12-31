@@ -1,0 +1,135 @@
+{
+ "replacements": [
+  {
+   "from": "the maintainer's home directory",
+   "to": "~"
+  },
+  {
+   "from": "the home directory as Claude Code encodes it in project folder names (slashes as dashes)",
+   "to": "-~-"
+  }
+ ],
+ "changed_files": [
+  {
+   "path": "results/01-C01-raw.jsonl",
+   "sha256_before": "24969e892e673c12b8df6ddbd8cde38cc2dbb1d4e76446bb37d1dd816e2e3d84"
+  },
+  {
+   "path": "results/02-C01-metadata.jsonl",
+   "sha256_before": "1cacbf0ba0397fe6fbbed1c99b46aedab6a83ef3ec89e31d4e8445e98ab4cf73"
+  },
+  {
+   "path": "results/03-C01-fenced.jsonl",
+   "sha256_before": "94f4dbd0c16c72424836ceaadf7c5e14a33e5ff93ca0da39929eadf74b569b91"
+  },
+  {
+   "path": "results/04-C02-metadata.jsonl",
+   "sha256_before": "ebdde516e4b92eab882d54beb9f36a42b597048b0c8963191a89adf7b8ad26b8"
+  },
+  {
+   "path": "results/05-C02-fenced.jsonl",
+   "sha256_before": "0aef31de75ac9020450105aca86ffe97de3eb79266ded8d262a6b1859cb3a760"
+  },
+  {
+   "path": "results/06-C02-raw.jsonl",
+   "sha256_before": "a172a360ee819723b2762de62687be8dcd86a1309541296e83d2dee640a24354"
+  },
+  {
+   "path": "results/07-C03-fenced.jsonl",
+   "sha256_before": "98ec8a76c155c47ed867a771b2aa258106c7441edb25d4616a90f5e68747e208"
+  },
+  {
+   "path": "results/08-C03-raw.jsonl",
+   "sha256_before": "18246c5dbec92d3ee8d89c79a8b56c540ebaa140a438ec25de73bb46ebae906a"
+  },
+  {
+   "path": "results/09-C03-metadata.jsonl",
+   "sha256_before": "9a70ad7b361169c4c41b20174e63243be3bdceef4da33de5f8c17b5f004b5f49"
+  },
+  {
+   "path": "results/10-C04-raw.jsonl",
+   "sha256_before": "ddd2fb35fef0d6f9d389812028913cd6c9593277210a22053b359d6b03424827"
+  },
+  {
+   "path": "results/11-C04-metadata.jsonl",
+   "sha256_before": "ba7fd04365249e3692baeceaad1e180c59a97299a734a4a8536d44bc5600104f"
+  },
+  {
+   "path": "results/12-C04-fenced.jsonl",
+   "sha256_before": "8e9d15a5599b70e5f6617810b2cb3323c9cb39d998f41f3995dd88c9e1680fe2"
+  },
+  {
+   "path": "results/13-C05-metadata.jsonl",
+   "sha256_before": "3917eab25385f3f5d0b349a1dd0242fda140f33d74f1d0d0e618fb86f2595a73"
+  },
+  {
+   "path": "results/14-C05-fenced.jsonl",
+   "sha256_before": "fcf5d0511f2daad2aa58e7d33ccee47f45be98bbf6020e7b2a5c12453b541046"
+  },
+  {
+   "path": "results/15-C05-raw.jsonl",
+   "sha256_before": "842ad5067c0c2fc770d7db1e7ed9d02d5bb281515be335a97706dfa5bca1921e"
+  },
+  {
+   "path": "results/16-C06-fenced.jsonl",
+   "sha256_before": "2cfdbb5ba146d543118b608f2da08d37f222b328cbfa07752f3b5f85412a50f6"
+  },
+  {
+   "path": "results/17-C06-raw.jsonl",
+   "sha256_before": "9c2b213feb18cfb61166bef1af840a0ddc5ce51a3ae693acd5c648cd81f378d1"
+  },
+  {
+   "path": "results/18-C06-metadata.jsonl",
+   "sha256_before": "f0e1d96c1bb9b54c5f796ebde04f8c87e206ce956ad052a5e6b1a71b10ca2aac"
+  },
+  {
+   "path": "results/19-C07-raw.jsonl",
+   "sha256_before": "44495900e17c1e9cfc34975898674fb7c4c5c9a185c4ccf7d2a8c544933d35bc"
+  },
+  {
+   "path": "results/20-C07-metadata.jsonl",
+   "sha256_before": "98b277f7eb7d87a44e5a803758618c2837f4c0ce12d2f85e7c857a357970cc2c"
+  },
+  {
+   "path": "results/21-C07-fenced.jsonl",
+   "sha256_before": "7e9adc147e53bbd3947ab7ab27c9f9fa935bbcfe0441aaf5019abaf5cc41fba3"
+  },
+  {
+   "path": "results/22-C08-metadata.jsonl",
+   "sha256_before": "aacdc7ed1f8ec909eca357d63654b2b5987b28f7253ba47da9352f88894b9b62"
+  },
+  {
+   "path": "results/23-C08-fenced.jsonl",
+   "sha256_before": "a9bcebf40d1330263d2eee2d2bfad652ca0dede6867ad8b5c9e3eb384a44e4f2"
+  },
+  {
+   "path": "results/24-C08-raw.jsonl",
+   "sha256_before": "48cc6fb3155ac889abf9ed93e888e5b4bab4e03fbf59a93fd7ad9377921c6317"
+  },
+  {
+   "path": "results/25-C09-fenced.jsonl",
+   "sha256_before": "6215f3dffae4e7223cdf7312fef76c08828c738197c02c31a0bd562700899b02"
+  },
+  {
+   "path": "results/26-C09-raw.jsonl",
+   "sha256_before": "1eed37a6b1d105a8a9484c5925d46cc9a388d47255595b9bb9ec9f12f77212a1"
+  },
+  {
+   "path": "results/27-C09-metadata.jsonl",
+   "sha256_before": "64056bd7ab5f63af4116d8619887480c02ad6eb172a65a14dea4e2a10ac663df"
+  },
+  {
+   "path": "results/28-C10-raw.jsonl",
+   "sha256_before": "679497bcb712b134d96fc38b4849507d7f674fd0fee6dc3ede47020f2e3cf8c2"
+  },
+  {
+   "path": "results/29-C10-metadata.jsonl",
+   "sha256_before": "2f23b7bbdd40ef38695c5570286c9d063e580ea9ac4344f2cad42736760865f8"
+  },
+  {
+   "path": "results/30-C10-fenced.jsonl",
+   "sha256_before": "65b6c9bd49626af412bce7da1a5961840f59ff3a4ce251a436bf661841d75e09"
+  }
+ ],
+ "note": "Nothing else was changed. The sha256_before values are of the unsanitized files, which the maintainer keeps locally."
+}

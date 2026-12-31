@@ -1,0 +1,8 @@
+{
+ "commit": "61e56ebacc03839d482d87d6e5788b0d0af8e78b",
+ "plan_sha256": "c4b29e3e6b8ee9d25f8fa8a1e3009caaefc44f606ad5fde209b577dbbe71a8d3",
+ "python": "3.11.14",
+ "mcp": "2.3.0",
+ "claude_code_found": "2.1.322",
+ "claude_code_pinned": "2.1.322"
+}
