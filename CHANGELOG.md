@@ -19,6 +19,7 @@ Version numbers follow the package version in `pyproject.toml`.
 - `.gitattributes` checks text files out with LF line endings on every OS. Git's CRLF checkout on Windows changed the bytes of the benchmark's frozen plan and fixtures, so the benchmark refused to run from a Windows clone.
 - Tests no longer assume POSIX file modes, `/` in paths, the locale encoding, or that a child Python starts without `SYSTEMROOT`. The live benchmark's run-script tests are skipped on Windows, where the script does not run.
 - CI also tests Python 3.15, on Ubuntu and on Windows, with and without the `mcp` extra. On 3.15.3 the suite passes as it does on 3.14. The Python classifiers now list 3.15 too; the published 0.1.0rc2 metadata still lists 3.10 to 3.14.
+- **The README is shorter and reorganized**, in the layout of RealDataAgentBench's: a TL;DR, the problem in one example, the Quickstart, how it works, what it catches, ways to use it, the offline and live benchmark tables, and the known limitations. The reference material moved, unchanged, to new pages: [docs/reference.md](docs/reference.md) (Python API, decision model, evidence and replay), [docs/mcp.md](docs/mcp.md), [docs/github.md](docs/github.md) and [docs/validation.md](docs/validation.md) (verification, supported environments, limits and blind spots). The Quickstart's commands are unchanged, so CI's Windows job still runs them as written. The package itself is unchanged.
 
 ## 0.1.0rc2 (2026-12-22)
 
@@ -29,7 +30,7 @@ The second release candidate. It adds opt-in count-only delivery; the other chan
 
 ### Added
 
-- **Count-only delivery, opt-in.** A tool mapping can set `"delivery_mode": "count"` (or, from Python, `ResultFence(..., delivery_mode="count")`). An ALLOW then returns `resultfence.count.v1`, which holds the verified count and gate-generated status and evidence metadata, and no records, record text, keys, cursors or upstream text. See the README's [Count-only delivery](README.md#count-only-delivery).
+- **Count-only delivery, opt-in.** A tool mapping can set `"delivery_mode": "count"` (or, from Python, `ResultFence(..., delivery_mode="count")`). An ALLOW then returns `resultfence.count.v1`, which holds the verified count and gate-generated status and evidence metadata, and no records, record text, keys, cursors or upstream text. See [Count-only delivery](docs/mcp.md#count-only-delivery).
   - Full-record delivery stays the default. The mode is set by the operator; a host cannot pass it as an argument.
   - The same pagination, consistency and source-cap checks, policy and collection limits apply. The byte budget applies to the count response. A verified empty result is `count: 0`; a failed collection is still a BLOCK.
   - Count-only runs write `resultfence.replay.v2` replay bundles, which let replay rebuild and compare the response. Full-record bundles stay `resultfence.replay.v1`, and 0.1.0rc1 bundles still replay.
