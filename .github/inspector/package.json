@@ -1,0 +1,8 @@
+{
+  "name": "resultfence-ci-mcp-inspector",
+  "private": true,
+  "description": "CI only: the MCP Inspector CLI, a second MCP client (TypeScript SDK), for .github/inspector/check.py. Not part of the package.",
+  "dependencies": {
+    "@modelcontextprotocol/inspector": "2.21.0"
+  }
+}
