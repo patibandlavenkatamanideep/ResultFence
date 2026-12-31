@@ -4,7 +4,7 @@ ResultFence gates paginated, read-only tool results against a declared source co
 
 A tool call can succeed and still return only part of what a decision needs. ResultFence makes that a deterministic, explained `ALLOW` or `BLOCK` at the boundary between the tool and your application. No LLM is part of the gate.
 
-**Status:** `0.1.0rc2`, an experimental release candidate, not production-ready. The core gate is tested on synthetic data. The first external integration reads public GitHub REST list and search endpoints, live or from small recorded fixtures. The first MCP integration fences one mapped read-only tool on an upstream MCP server and was exercised through Claude Code as the host. The installed wheel passed a single Claude Code smoke session; that shows the integration works, not that answers become more reliable. An offline benchmark of ten frozen pagination cases measures what reaches the caller with and without the fence; its 30-trial live model comparison is prepared but not run. Count-only delivery, new in 0.1.0rc2, has been tested offline only; no model or host application has used it. No independent user has tried the package yet. See [Validation status and supported environments](#validation-status-and-supported-environments), [Limits and blind spots](#limits-and-blind-spots) and [PROJECT.md](https://github.com/patibandlavenkatamanideep/ResultFence/blob/main/PROJECT.md) for the full spec.
+**Status:** `0.1.0rc2`, an experimental release candidate, not production-ready. The core gate is tested on synthetic data. The first external integration reads public GitHub REST list and search endpoints, live or from small recorded fixtures. The first MCP integration fences one mapped read-only tool on an upstream MCP server and was exercised through Claude Code as the host. The installed wheel passed a single Claude Code smoke session; that shows the integration works, not that answers become more reliable. An offline benchmark of ten frozen pagination cases measures what reaches the caller with and without the fence. Its 30-trial live comparison ran once, with one model (Claude Sonnet 5.5); one run of ten cases illustrates the effect and does not measure it. Count-only delivery, new in 0.1.0rc2, has been tested offline only; no model or host application has used it. No independent user has tried the package yet. See [Validation status and supported environments](#validation-status-and-supported-environments), [Limits and blind spots](#limits-and-blind-spots) and [PROJECT.md](https://github.com/patibandlavenkatamanideep/ResultFence/blob/main/PROJECT.md) for the full spec.
 
 ## Quickstart
 
@@ -273,7 +273,7 @@ The second row is the host boundary in practice. The gate delivered intact, veri
   - Claude Code passed it the whole 521-character BLOCK envelope as an error result. The envelope reported `PAGE_FETCH_FAILED` after page 12 failed, with 1,100 of 2,400 expected records observed, and contained no invoice rows.
   - The model answered UNKNOWN, explained the failure, and called 1,100 "a partial tally, not the account's total".
 - **Cost:** Claude Code estimated it at $0.00044.
-- **What it shows:** the installed package works under a named host. It is one session, not a measure of whether ResultFence makes model answers more reliable. The 30-trial live benchmark has not been run.
+- **What it shows:** the installed package works under a named host. It is one session, not a measure of whether ResultFence makes model answers more reliable. The 30-trial live benchmark ran later, on 2026-12-31 (see [Benchmark](#benchmark)).
 
 **Set `max_output_bytes` to what your host keeps inline.** `mcp serve --max-output-bytes N` can only lower each tool's budget. A 50,000-byte budget keeps a payload under Claude Code's character rule, because UTF-8 never uses fewer bytes than characters. The token rule can still move a payload to a file, and ResultFence does not observe whether that happened. A BLOCK envelope is about 500 bytes, well under the error-text limit.
 
@@ -466,7 +466,15 @@ Offline results, measured, with no model involved:
 - The self-consistent omission in C09 got through all three conditions. It is a blind spot, not a detection.
 - Every fenced decision agreed with its independently written label and replayed with `resultfence replay-decision`.
 
-These numbers describe what reaches the caller, not what a model answers. The live comparison through Claude Code is prepared but **not run**: prompts, per-trial MCP servers, a fixed trial order, a guarded run script, a stream-json collector and a deterministic grader. It needs approval of a model and spend caps.
+These numbers describe what reaches the caller, not what a model answers. The live comparison put the same 30 trials to Claude Sonnet 5.5 through Claude Code 2.1.322 once, on 2026-12-31, for $0.24 in total:
+- **Valid results:** correct in all three conditions (4/4 each), with no needless abstention.
+- **Detectable bad results:** the model abstained in 4 of 4 fenced trials, 3 of 4 raw and 3 of 4 metadata.
+  - In raw C04 it answered 2,400, the source's reported total, which the delivered rows do not support.
+  - In metadata C07 it answered with the sum of the delivered rows, which is wrong.
+- **Blind spot:** C09 gave the same wrong answer in all three conditions.
+- **One trial per case and condition**, so a difference of one answer is not a measured reliability gain.
+
+[docs/benchmark.md](https://github.com/patibandlavenkatamanideep/ResultFence/blob/main/docs/benchmark.md#live-results-2026-12-31-claude-sonnet-55) has the per-case answers, what the host delivered, and the raw traces.
 
 ## Verification
 
@@ -490,12 +498,13 @@ These numbers describe what reaches the caller, not what a model answers. The li
 What has been checked, all by the maintainer:
 - The test suite and the generative sweep pass in CI: on Ubuntu with CPython 3.10 to 3.15, and on Windows with 3.10, 3.14 and 3.15 (see [Verification](#verification)).
 - The clean-wheel check, the Quickstart from a fresh clone on macOS and Linux, and, before 0.1.0rc1, one Claude Code session against the installed wheel. [docs/release.md](https://github.com/patibandlavenkatamanideep/ResultFence/blob/main/docs/release.md) has the details.
+- The live benchmark's 30 trials, once, with Claude Sonnet 5.5 through Claude Code 2.1.322 (see [Benchmark](#benchmark)).
 - The MCP server with a second client, the MCP Inspector CLI: in CI, and against the published 0.1.0rc2 wheel (see [Verification](#verification)).
 - In CI on Windows, the Quickstart's PowerShell commands as written, through the MCP demos, with each demo's exit code. There, `py -3` picked Python 3.15.3.
 
 What has not been checked:
 - **Independent user validation is pending.** No one outside the project has installed ResultFence or followed the Quickstart. That trial is planned for after this release.
-- **The 30 live benchmark trials have not been run.** Nothing yet measures whether the fence changes what a model answers. The offline benchmark measures only what reaches the caller.
+- **The live benchmark ran once, with one model.** The 30 trials ran a single time, on Claude Sonnet 5.5. No other model, host version or repeat has been tried, so the differences between conditions are illustrations, not measurements.
 - **Count-only delivery has not been used by a model or a host application.** It is tested offline: in process, and over stdio with two clients, the MCP Python SDK and the MCP Inspector CLI. Neither is a model or a host application such as Claude Code.
 - **Windows is tested in CI only.** No person has run ResultFence on Windows. There, the evidence file is not limited to its owner, and the live benchmark's run script, a bash script, does not run.
 - **No production workload.** The core gate is tested on synthetic data, and the GitHub integration on public endpoints and recorded fixtures.
@@ -530,7 +539,7 @@ What has not been checked:
 - **Completeness is not validity.** It says nothing about semantic validity, freshness, entitlement or ranking correctness, and it is not approval to act.
 - **ResultFence does not inspect record text for embedded instructions.** In full-record mode, ALLOW delivers that text verbatim after the configured checks pass.
 
-Not built yet: GraphQL contracts, a transparent MCP proxy, a live model benchmark run (prepared, not run), OTel, signed evidence, and an operator-only debug preview path.
+Not built yet: GraphQL contracts, a transparent MCP proxy, OTel, signed evidence, and an operator-only debug preview path.
 
 ## Reporting problems
 

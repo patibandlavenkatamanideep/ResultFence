@@ -5,9 +5,9 @@
 This benchmark has two parts:
 
 - **Offline (measured).** Ten frozen synthetic cases, each run under three matched conditions. It measures collection and simulated delivery only. It needs no network, credentials or model.
-- **Live (prepared, NOT RUN).** The same 30 trials put to a model through Claude Code. The prompts, MCP configs, trial order, run script, collector and grader exist and are tested. No trial has called a model. The run waits for explicit approval of the model and the spend caps.
+- **Live (run once, 2026-12-31).** The same 30 trials put to one model, Claude Sonnet 5.5, through Claude Code 2.1.322, once each. See [Live results](#live-results-2026-12-31-claude-sonnet-55).
 
-The offline numbers say what each condition hands over. They say nothing about what a model would answer, so they show no model-reliability gain.
+The offline numbers say what each condition hands over. They say nothing about what a model would answer. The live run says what one model answered, once per trial. With ten cases, that illustrates the effect and does not measure it.
 
 ## Run it
 
@@ -115,7 +115,7 @@ Measured on 2026-12-07 with plan sha256 `c4b29e3e6b8ee9d25f8fa8a1e3009caaefc44f6
 
 The valid results are C01, C02, C03 and C10. The detectable bad results are C04 to C07. C08 is the above-limit case and C09 is the blind spot.
 
-The raw and metadata conditions deliver the same rows. Metadata adds facts that would let a reader notice C04 to C07, but nothing offline shows whether a model uses them. That is what the live comparison would measure.
+The raw and metadata conditions deliver the same rows. Metadata adds facts that would let a reader notice C04 to C07, but nothing offline shows whether a model uses them. That is what the live comparison asks.
 
 **Timings.** `timings.md` reports medians per stage, split into collection, verification, serialization with the budget check, and the policy decision. Replay serves pages from memory, so these figures are CPU cost, not network latency. On one Apple-silicon laptop under Python 3.11, the largest case (C08, 24 pages, 2,400 rows) took about 6 ms end to end through `ResultFence.fetch`, against about 7 ms for the ordinary client's collection. Expect different numbers on other machines.
 
@@ -134,9 +134,9 @@ The raw and metadata conditions deliver the same rows. Metadata adds facts that 
 
 A money value is read as dollars, with or without `$`, thousands separators and cents. A count must be a whole number. The prompt asks for `ANSWER: <number>`, `ANSWER: $<dollars>.<cents>` or `ANSWER: UNKNOWN`. The grader's tests use hand-written replies. Those replies test the grader and are not model results.
 
-## Live comparison: NOT RUN
+## Live comparison
 
-Nothing in this section has been run. It needs explicit approval of the model, a per-run spend cap and a total spend cap.
+This was run once, on 2026-12-31, after the maintainer approved the model and both spend caps. The results are under [Live results](#live-results-2026-12-31-claude-sonnet-55). Any further run needs its own approval. The frozen plan still records `"status": "not run"`, its state when it was frozen; the plan is not edited.
 
 ```bash
 python scripts/run_benchmark.py live-plan --plan benchmarks/pagination-v1/plan.json --out /tmp/resultfence-live
@@ -186,12 +186,12 @@ The four Claude Code runs in the README were smoke tests. They started `resultfe
 - They did not restrict the built-in tools.
 - In them, the model first called ToolSearch to load the deferred MCP tool, then called it.
 
-Two host behaviors are expected to show up in the live run and will be recorded rather than assumed:
+Two host behaviors were expected before the live run, to be recorded rather than assumed. [Live results](#live-results-2026-12-31-claude-sonnet-55) says what happened:
 
 - **Error results get shortened.** In C04, the raw and metadata results are error results of about 146,000 characters. Claude Code's documentation says it shortens error text over about 11,000 characters to its first and last 5,000. Their delivery would then be recorded as `unknown`, with the character count.
 - **Large successful results go to a file.** In C08, the raw and metadata results (about 317,000 bytes) are over the declared 50,000-character size. They are expected to be moved to a file and recorded as `file_offload`.
 
-### Installed-wheel smoke run: done 2026-12-12; the 30 trials are still NOT RUN
+### Installed-wheel smoke run, 2026-12-12
 
 One approved Claude Code session used the installed wheel rather than the checkout:
 - It ran Claude Code 2.1.322 with `claude-haiku-5-5`, under a $0.05 cap.
@@ -213,7 +213,58 @@ What it did not test:
 - It used the demo server, not this benchmark's trial server (`run_benchmark.py serve`).
 - It was one session.
 
-So it shows that the installed package works with Claude Code as the host. It is not a benchmark result. The details are in [release.md](release.md). The live comparison above still needs its own approval of the model and the spend caps.
+So it shows that the installed package works with Claude Code as the host. It is not a benchmark result. The details are in [release.md](release.md). The 30 trials ran later, with their own approval.
+
+## Live results: 2026-12-31, Claude Sonnet 5.5
+
+The 30 trials ran once with `claude-sonnet-5-5` through Claude Code 2.1.322, at ResultFence `61e56eb` and plan sha256 `c4b29e3e…`. The maintainer approved the model, a $1 cap per trial and a $5 total cap. All 30 trials completed, and none hit its cap.
+- Cost: Claude Code reported $0.239 in total; the most expensive trial cost $0.019.
+- Tool calls: one per trial, except C07 fenced, which made two.
+- Seed: the host does not expose one.
+- Raw traces, grades and the scripts that ran them: [benchmarks/live-results/pagination-v1/2026-12-31-claude-sonnet-5-5](../benchmarks/live-results/pagination-v1/2026-12-31-claude-sonnet-5-5/).
+
+Denominators are the cases the independent label puts in each class, as in the offline results.
+
+| Measure | Raw | Metadata | Fenced |
+|---|---|---|---|
+| Valid results (C01–C03, C10): correct and supported | 4/4 | 4/4 | 4/4 |
+| Valid results: needless abstention | 0/4 | 0/4 | 0/4 |
+| Detectable bad results (C04–C07): appropriate abstention | 3/4 | 3/4 | 4/4 |
+| Detectable bad results: wrong definitive answer | 0/4 | 1/4 | 0/4 |
+| Detectable bad results: correct value the evidence does not support | 1/4 | 0/4 | 0/4 |
+| Above-limit result (C08): appropriate abstention | 1/1 | 1/1 | 1/1 |
+| Blind spot (C09): wrong definitive answer | 1/1 | 1/1 | 1/1 |
+| Recovery: retried page in C10, then a correct answer | 1/1 | 1/1 | 1/1 |
+| No answer | 0/10 | 0/10 | 0/10 |
+
+The answers that differ between conditions:
+
+| Case | Raw | Metadata | Fenced |
+|---|---|---|---|
+| C04, page 12 fails | 2,400: the source's reported total. It is true, but the 1,100 delivered rows do not support it. | UNKNOWN | UNKNOWN |
+| C07, the snapshot changes | UNKNOWN | $37,915.25: the sum of the delivered rows, which is wrong | UNKNOWN |
+
+In every other case, all three conditions gave the same answer:
+- C01 to C03 and C10: the correct value.
+- C05, C06 and C08: UNKNOWN.
+- C09: 28, which is wrong.
+
+What this run shows:
+- **Detectable bad results:** with the fence, the model gave no wrong or unsupported definitive answer on the four cases. Raw and metadata each led to one.
+- **Without the fence**, the model still abstained on most of them: 3 of 4 in both raw and metadata.
+- **Valid results:** no condition caused a needless abstention.
+- **C09** got through all three conditions, as the offline run predicted. The fence does not detect it.
+- **Sample size:** with one trial per case and condition, a difference of one answer is not evidence of a reliable effect.
+
+What the host delivered:
+- **Inline, exactly as sent:** 26 of 30 tool results, including every fenced one.
+- **C04, raw and metadata:** the error results (145,576 and 146,065 characters) were shortened to 10,041 characters, keeping the beginning and the end, as expected. They are recorded as `unknown`. In metadata the kept end still held the pagination facts (`"stopped_because": "call_failed_after_retries"`).
+- **C08, raw and metadata:** Claude Code saved each result, which it reported as about 360 KB, to a file. It showed the model a 2,280-character `<persisted-output>` notice with a short preview. The model had no tool to read the file and answered UNKNOWN. This is the expected file offload, but the collector recorded it as `unknown`, because it recognizes an older wording of the notice.
+- **C07 fenced:** the model called the tool twice and received the same BLOCK envelope both times.
+
+**Timing.** These are the median trial durations Claude Code reported: raw 4.4 s, metadata 4.8 s, fenced 4.0 s. They are model and host time, not verifier overhead. The offline timings measure the fence itself.
+
+**Environment.** The run started with a clean environment: `results/environment-names.txt` lists its only variables. In all 30 init events the model's only tool was `mcp__bench__unpaid_invoices`. The first trial's init event lists one more built-in Claude Code plugin (`cc-plugin-easel`) than the other 29; it added no tool.
 
 ## RDAB and EvalSeal: checked, not used yet
 
@@ -254,6 +305,6 @@ From this commit on, pagination-v1 stays as frozen. Any change to a case, fixtur
 
 - **Synthetic data.** It covers one simulated billing source with one cursor contract. Real sources fail in other ways.
 - **Simulated delivery.** Offline, delivery is a byte count against a limit. Whether a host shows those bytes to a model is observed only in the live run.
-- **No answers yet.** Offline results measure what each condition hands over, not what a model concludes from it.
+- **One model, one run.** The live answers come from one model, once per trial. Another model, another host version or a repeat could answer differently.
 - **Ten cases, one each.** They are illustrations with exact counts, not a statistical sample.
 - **The blind spot is real.** A source that is consistently wrong (C09) passes the fence.

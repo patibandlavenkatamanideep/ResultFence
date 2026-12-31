@@ -1,0 +1,1 @@
+{"call": 1, "case": "C04", "condition": "metadata", "outcome": "served", "arguments": {"account": "acct_demo"}, "input_sha256": "4db010d5a73f3509fcce8258cdddf89545d74b99c53467ab70ad35a86b81db07", "bytes": 146065, "is_error": true, "sha256": "d5b3d332c28393f83b6e719f76712e38ac51b60a0a786957c8b0e046270e7f1b"}
