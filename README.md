@@ -478,11 +478,11 @@ These numbers describe what reaches the caller, not what a model answers. The li
 
 ## Verification
 
-- **561 tests** cover every acceptance case in the spec. They pass on Python 3.10 through 3.15, with the MCP SDK installed. Without it, 499 pass, and the MCP modules and the benchmark's in-process MCP server tests are skipped. On Windows, CI runs them on Python 3.10, 3.14 and 3.15: 554 pass with the MCP SDK and 492 without it. The seven tests that run the live benchmark's bash script are skipped there. The tests include:
+- **563 tests** cover every acceptance case in the spec. They pass on Python 3.10 through 3.15, with the MCP SDK installed. Without it, 501 pass, and the MCP modules and the benchmark's in-process MCP server tests are skipped. On Windows, CI runs them on Python 3.10, 3.14 and 3.15: 556 pass with the MCP SDK and 494 without it. The seven tests that run the live benchmark's bash script are skipped there. The tests include:
   - The recorded GitHub pages, replayed as recorded and with faults planted into them.
   - The HTTP source, run against a local server through the real `urllib` transport.
   - 101 MCP tests: the mapping, the gate over real JSON-RPC in memory with both protocol pins, count-only delivery, and the full stdio path through child processes, including an upstream that crashes mid-run.
-  - 90 benchmark tests: the frozen plan and its refusals, all 30 offline trials against hand-written expectations, determinism, replay, the grader on hand-written replies, and the live plan against a fake `claude` binary. No test calls a model.
+  - 92 benchmark tests: the frozen plan and its refusals, all 30 offline trials against hand-written expectations, determinism, replay, the grader on hand-written replies, the live plan against a fake `claude` binary, and the committed live run collected again to its recorded grades. No test calls a model.
 - **Generative sweep** (`python tests/sweep.py`, seeded): 1,410 random valid and corrupted page sequences in 47 classes, across cursor, offset and `Link` contracts. Each class has a hand-written expected decision.
   - **0 false allows, 0 false blocks.**
   - 210 correct allows and 1,020 correct blocks.

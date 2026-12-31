@@ -221,6 +221,38 @@ def test_file_offload_is_recognized_from_the_host_notice():
     assert parsed["delivery"][0]["observed"] == "file_offload"
 
 
+def test_file_offload_is_recognized_from_the_persisted_output_notice():
+    # The notice Claude Code 2.1.322 wrote in the 2026-12-31 run (home directory shortened to ~).
+    notice = ("<persisted-output>\nOutput too large (360.1KB). Full output saved to: ~/.claude/projects/-~-x/abc/"
+              "tool-results/toolu_01.json\n\nPreview (first 2KB):\n{\"tool\":\"list_invoices\"}\n...\n</persisted-output>")
+    parsed = live.parse_stream(lines(use(1), result_for(1, notice), done()), tool=TOOL, expected_text='{"x":1}')
+    assert parsed["delivery"][0]["observed"] == "file_offload"
+    # The same words inside a result's data are not a notice: the second form must open the text.
+    quoted = '{"note":"<persisted-output> Output too large (1KB). Full output saved to: x"}'
+    parsed = live.parse_stream(lines(use(1), result_for(1, quoted), done()), tool=TOOL, expected_text='{"x":1}')
+    assert parsed["delivery"][0]["observed"] == "unknown"
+
+
+LIVE_RUN = ROOT / "benchmarks" / "live-results" / "pagination-v1" / "2026-12-31-claude-sonnet-5-5"
+
+
+def test_the_committed_live_run_recollects_to_its_grades(tmp_path, plan, offline):
+    rows = live.collect_live(plan, LIVE_RUN / "results", offline)
+    by_trial = {r["trial"]: r for r in rows}
+    observed = {t: [d["observed"] for d in r["delivery"]] for t, r in by_trial.items()}
+    assert len(rows) == 30 and all(r["status"] == "completed" for r in rows)
+    assert observed["22-C08-metadata"] == observed["24-C08-raw"] == ["file_offload"]
+    assert observed["10-C04-raw"] == observed["11-C04-metadata"] == ["unknown"]  # shortened error text
+    assert sum(o == ["inline"] or o == ["inline", "inline"] for o in observed.values()) == 26
+    responses = tmp_path / "replies.jsonl"
+    responses.write_text("".join(json.dumps(r) + "\n" for r in rows))
+    summary = live.grade_file(plan, responses, tmp_path / "graded.jsonl")
+    assert summary == json.loads((LIVE_RUN / "grade-summary.json").read_text(encoding="utf-8"))
+    committed = {g["trial"]: g["grade"] for g in map(json.loads, (LIVE_RUN / "graded.jsonl").read_text(encoding="utf-8").splitlines())}
+    regraded = {g["trial"]: g["grade"] for g in map(json.loads, (tmp_path / "graded.jsonl").read_text(encoding="utf-8").splitlines())}
+    assert regraded == committed
+
+
 def test_anything_else_is_unknown_delivery_and_other_tools_are_not_counted():
     parsed = live.parse_stream(lines(use(1), result_for(1, "truncated..."), use(2, "Read"), result_for(2, "{}"), done()),
                                tool=TOOL, expected_text='{"x":1}')

@@ -259,7 +259,7 @@ What this run shows:
 What the host delivered:
 - **Inline, exactly as sent:** 26 of 30 tool results, including every fenced one.
 - **C04, raw and metadata:** the error results (145,576 and 146,065 characters) were shortened to 10,041 characters, keeping the beginning and the end, as expected. They are recorded as `unknown`. In metadata the kept end still held the pagination facts (`"stopped_because": "call_failed_after_retries"`).
-- **C08, raw and metadata:** Claude Code saved each result, which it reported as about 360 KB, to a file. It showed the model a 2,280-character `<persisted-output>` notice with a short preview. The model had no tool to read the file and answered UNKNOWN. This is the expected file offload, but the collector recorded it as `unknown`, because it recognizes an older wording of the notice.
+- **C08, raw and metadata:** Claude Code saved each result, which it reported as about 360 KB, to a file. It showed the model a 2,280-character `<persisted-output>` notice with a short preview. The model had no tool to read the file and answered UNKNOWN. This is the expected file offload, but the collector recorded it as `unknown`, because it recognized only an older wording of the notice. The collector now recognizes both wordings, so collecting this run again labels both `file_offload`, and every grade stays the same. The committed `replies.jsonl` keeps the labels the run produced.
 - **C07 fenced:** the model called the tool twice and received the same BLOCK envelope both times.
 
 **Timing.** These are the median trial durations Claude Code reported: raw 4.4 s, metadata 4.8 s, fenced 4.0 s. They are model and host time, not verifier overhead. The offline timings measure the fence itself.
