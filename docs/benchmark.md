@@ -38,6 +38,22 @@ python scripts/run_benchmark.py show --plan benchmarks/pagination-v1/plan.json -
 resultfence replay-decision /tmp/resultfence-benchmark/replay/C04-fenced.json   # exit 0: AGREE
 ```
 
+`show ... C02 C04` prints a healthy case and a failed page like this:
+
+```text
+C02 healthy-multipage-sum · What is the total amount due across all unpaid invoices for billing account acct_1002?
+  truth $9,652.80 · answer the evidence supports: $9,652.80 · expected fence ALLOW
+  raw       3 attempts · 3 pages received · 15 rows (answer from rows $9,652.80) · 2,767 bytes, within limit 50,000 (simulated)
+  metadata  3 attempts · 3 pages received · 15 rows (answer from rows $9,652.80) · 3,083 bytes, within limit 50,000 (simulated)
+  fenced    3 attempts · 3 pages received · ALLOW COUNT_MATCHED · 15 rows · 2,099 bytes · evidence ev_7092fefcf1417856
+
+C04 middle-page-failure · How many unpaid invoices does billing account acct_demo have?
+  truth 2,400 · answer the evidence supports: none · expected fence BLOCK PAGE_FETCH_FAILED
+  raw       13 attempts · 11 pages received · 1,100 rows (answer from rows 1,100) + error · 145,576 bytes, within limit 400,000 (simulated)
+  metadata  13 attempts · 11 pages received · 1,100 rows (answer from rows 1,100) + error · 146,065 bytes, within limit 400,000 (simulated)
+  fenced    13 attempts · 11 pages received · BLOCK PAGE_FETCH_FAILED · 0 rows · 522 bytes · evidence ev_5019a570679a3b2b
+```
+
 ## Design
 
 ### Recorded observations
@@ -180,7 +196,7 @@ python scripts/run_benchmark.py grade --plan benchmarks/pagination-v1/plan.json 
 
 ### What the earlier Claude Code runs do and do not show
 
-The four Claude Code runs in the README were smoke tests. They started `resultfence mcp serve` with a development checkout's interpreter, not an installed wheel. They exposed the file-offload delivery issue: an allowed 309,940-byte result was moved to a file instead of reaching the model. The installed wheel was tested separately, over MCP stdio, by `RESULTFENCE_WHEEL_MCP=1 scripts/check_wheel.sh`, with the MCP SDK client as the host and no model. Those runs also differ from the live plan above:
+The four Claude Code runs in [mcp.md](mcp.md#named-host-claude-code) were smoke tests. They started `resultfence mcp serve` with a development checkout's interpreter, not an installed wheel. They exposed the file-offload delivery issue: an allowed 309,940-byte result was moved to a file instead of reaching the model. The installed wheel was tested separately, over MCP stdio, by `RESULTFENCE_WHEEL_MCP=1 scripts/check_wheel.sh`, with the MCP SDK client as the host and no model. Those runs also differ from the live plan above:
 
 - They did not use `--bare`, so CLAUDE.md, memory and hooks could reach the context.
 - They did not restrict the built-in tools.
