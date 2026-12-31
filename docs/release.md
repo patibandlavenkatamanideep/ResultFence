@@ -14,7 +14,7 @@ This page lists what had to be true before each release candidate, what was chec
 | The files are built twice, byte-identical, and checked as for 0.1.0rc1 | Done. See the [0.1.0rc2 release record](#010rc2-release-record). |
 | Count-only works from the installed files | Done with the built files: from Python on the packaged GitHub fixtures, and over stdio, with `resultfence mcp serve` fencing the synthetic billing upstream and the MCP Python SDK as the host. The host must get the count and nothing from the upstream, `count: 0` for an empty account, and the BLOCK envelope for a failed page. Passed again after installing from TestPyPI and from PyPI. |
 | Count-only with a model or a host application such as Claude Code | **Not done.** No model calls are planned for this release. |
-| Independent user trial, live benchmark, Windows | **Still not done**, as for 0.1.0rc1 |
+| Independent user trial, live benchmark, Windows | **Not done at release**, as for 0.1.0rc1. Since then, the live benchmark has run once, on 2026-12-31, with one model ([results](benchmark.md#live-results-2026-12-31-claude-sonnet-55)), and CI on `main` runs on Windows, though no person has used ResultFence there. The independent user trial is still not done. |
 
 It was released on 2026-12-27 by the steps in [Cutting the release](#cutting-the-release), with `0.1.0rc2` and the tag `v0.1.0rc2`. The [0.1.0rc2 release record](#010rc2-release-record) has the links.
 
@@ -255,4 +255,4 @@ The steps as written for 0.1.0rc1. For 0.1.0rc2, read `0.1.0rc2` and `v0.1.0rc2`
 3. After the merge, confirm that the merged commit on `main` has the same tree as the built commit and that CI passed on it. Rebuild there and confirm the hashes match.
 4. With approval, upload the two files to TestPyPI. Confirm that TestPyPI serves the same hashes, install from there into a fresh venv, and run the demos.
 5. With separate approval, upload the same two files to PyPI and repeat the checks from PyPI. Then tag `v0.1.0rc1` on the merged commit and publish the GitHub release, marked as a pre-release, with the hashes.
-6. Keep the README's limits: an experimental release candidate on synthetic data, not production-ready, delivery observed only where stated, the live benchmark not run, Windows not tested, and no independent user trial.
+6. Keep the README's limits that still hold. As of 2026-12-31 they are: an experimental release candidate on synthetic data, not production-ready, delivery observed only where stated, the live benchmark run once with one model, count-only delivery not used by a model or a host application, Windows tested in CI only, and no independent user trial.
